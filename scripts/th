@@ -1,0 +1,3 @@
+#!/bin/sh
+# 在 uvx 临时环境里运行口播剪辑工具，不往系统 Python 装包
+PYTHONWARNINGS=ignore exec uvx --python 3.12 --with mlx-whisper --with soundfile --with jieba python "$(dirname "$0")/talking_head.py" "$@"

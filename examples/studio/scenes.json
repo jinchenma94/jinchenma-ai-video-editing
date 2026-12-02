@@ -1,0 +1,35 @@
+[
+  {
+    "id": "A1",
+    "start": 0.12,
+    "end": 2.945,
+    "text": "月有圆缺",
+    "foreground": "presenter.webp"
+  },
+  {
+    "id": "B16",
+    "start": 3.045,
+    "end": 5.513,
+    "text": "阳光从一侧照过来",
+    "media": "sunlight.png",
+    "region": [
+      0.08,
+      0.09,
+      0.84,
+      0.79
+    ]
+  },
+  {
+    "id": "B16",
+    "start": 5.513,
+    "end": 14.296,
+    "text": "从地球看月亮",
+    "media": "orbit.mp4",
+    "region": [
+      0.013,
+      0.028,
+      0.976,
+      0.944
+    ]
+  }
+]

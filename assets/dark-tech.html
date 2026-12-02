@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+@font-face { font-family: "PingFang SC"; src: local("PingFang SC") }
+* { box-sizing: border-box }
+html, body { margin: 0; background: #10131b }
+#main { position: relative; width: {{WIDTH}}px; height: {{HEIGHT}}px; overflow: hidden }
+#base, section { position: absolute; inset: 0; width: 100%; height: 100% }
+section { z-index: 2 }
+.panel { position: absolute; top: 10%; left: 8%; max-width: 84%; padding: .45em .8em;
+  background: linear-gradient(115deg,#151722,#27293b); border-left: .13em solid #f3bb64;
+  color: #f6f4ed; font: 650 {{FONT}}px/1.35 "PingFang SC", sans-serif; overflow-wrap: anywhere }
+.still, .insert { position: absolute; top: 25%; left: 8%; width: 84%; height: 39%; object-fit: contain; z-index: 1 }
+</style><script src="assets/gsap.min.js"></script></head><body>
+<main id="main" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{WIDTH}}" data-height="{{HEIGHT}}" data-fps="30">
+<video id="base" class="clip" data-start="0" data-duration="{{DURATION}}" data-track-index="0" data-has-audio="true" src="assets/base.mp4"></video>
+{{ELEMENTS}}
+</main><script>
+window.__timelines = window.__timelines || {};
+const tl = gsap.timeline({paused:true});
+{{TWEENS}}
+window.__timelines.main = tl;
+</script></body></html>
