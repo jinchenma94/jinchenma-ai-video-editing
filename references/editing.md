@@ -9,7 +9,7 @@ th transcribe "$project"
 th draft "$project"
 ```
 
-素材按录制顺序给出。init 后配置位于 `工程文件/work/edit.json`，待审稿位于 `临时/口播逐字稿-待审.md`。默认 1080×1920，保持画面比例并补边。其他画幅在 proxy 前设 size、sub_top 和 sub_font_size（像素）。专名提示填 prompt。proxy 和 transcribe 会复用缓存；修改代理参数应另建工程或只重建受影响的代理副本。
+素材按录制顺序给出。init 后配置位于 `工程文件/work/edit.json`，待审稿位于 `工程文件/work/口播逐字稿-待审.md`，调色代理和分析音轨写入 `工程文件/work/制作素材/`。项目根的 `临时/` 只放可整目录删除的预览，edit.json 引用的输入指向那里时 th 会停止。代理默认 gamma 为 1，可在 init 时用 `--gamma 片段ID=1.3` 单独指定，或由调用方设环境变量 TH_DEFAULT_GAMMA 统一改默认值。默认 1080×1920，保持画面比例并补边。其他画幅在 proxy 前设 size、sub_top 和 sub_font_size（像素）。专名提示填 prompt。proxy 和 transcribe 会复用缓存；修改代理参数应另建工程或只重建受影响的代理副本。
 
 批准稿保留分隔线、片段标题、逐句正文和删除线。编号引用行只用于定位。AI 可拆分转写段、补回标点，把连续重录分别标出。只改字幕拼写时对照原音验证，尤其留意术语长度变化。完成审稿后运行：
 

@@ -113,5 +113,46 @@ class CutTests(unittest.TestCase):
         self.assertFalse((project / 'work' / 'cuts.json').exists())
 
 
+class LayoutTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.project = self.root / '工程文件'
+
+    def init(self, **env):
+        old = {k: th.os.environ.get(k) for k in env}
+        th.os.environ.update(env)
+        try:
+            th.cmd_init(argparse.Namespace(project=self.project, clip=['../素材/片段一.MOV'], gamma=[]))
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    th.os.environ.pop(k, None)
+                else:
+                    th.os.environ[k] = v
+        return json.loads((self.project / 'work' / 'edit.json').read_text())
+
+    def test_project_inputs_stay_out_of_disposable_folder(self):
+        cfg = self.init()
+        self.assertEqual(cfg['transcript'], 'work/口播逐字稿-待审.md')
+        self.assertEqual(cfg['clips'][0]['gamma'], 1.0)
+        self.assertEqual(th.media_inputs(self.project), self.project / 'work' / '制作素材')
+        for name in ('素材', '临时', '成品'):
+            self.assertTrue((self.root / name).is_dir())
+
+    def test_default_gamma_can_be_set_by_caller(self):
+        self.assertEqual(self.init(TH_DEFAULT_GAMMA='1.18')['clips'][0]['gamma'], 1.18)
+
+    def test_inputs_in_disposable_folder_are_rejected(self):
+        self.init()
+        path = self.project / 'work' / 'edit.json'
+        cfg = json.loads(path.read_text())
+        cfg['transcript'] = '../临时/口播逐字稿-待审.md'
+        path.write_text(json.dumps(cfg, ensure_ascii=False))
+        with self.assertRaises(SystemExit):
+            th.load_cfg(self.project)
+
+
 if __name__ == '__main__':
     unittest.main()

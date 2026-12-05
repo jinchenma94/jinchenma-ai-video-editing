@@ -1,15 +1,17 @@
 # 从审定稿到暗黑科技风成片
 
+设计要求见[风格规范](STYLE.md)，自己改组件或写工程时遵守[渲染红线](render-rules.md)，交付前跑[交付自查](qa.md)。
+
 ## 1. 跟着口播选动作
 
-先看已确认的审核版，沿用其时间线。用[组件目录](components.md)选每段需要的画面，按[编排规则](direction.md)安排连续动作。分镜给用户看实际效果描述，例如「讲到导出时，镜头推近到按钮」，组件编号另列供制作。缺素材的行同时列替代方案。
+先看已确认的审核版，沿用其时间线。用[组件目录](components.md)选每段需要的画面，按[编排规则](STYLE.md)安排连续动作。分镜给用户看实际效果描述，例如「讲到导出时，镜头推近到按钮」，组件编号另列供制作。缺素材的行同时列替代方案。
 
 | 成片时间 | 对应口播 | 画面与人物 | 组件、触发点与声音 | 用户补的素材 |
 | --- | --- | --- | --- | --- |
 | 4–7 秒 | 导入、校对、导出 | 人物进左下圆窗，三个词按说话顺序出现 | B7；三词各有一个时间点，首个动作轻 pop | 可直接制作 |
 | 8–10 秒 | 点这里导出 | 保留圆窗，推近并框住按钮 | B16；按下时 click | 导出界面截图；缺图可改用结论卡 |
 
-飞书追加到本期原文档；本地使用「动效剪辑脚本.md」。问用户是否要改某一行、补哪份素材。把确认过的行落实为 scenes.json。本仓库[示例配置](../examples/studio/scenes.json)可以直接运行。
+飞书追加到本期原文档；本地使用「动效剪辑脚本.md」。问用户是否要改某一行、补哪份素材。把确认过的行落实为 scenes.json。本仓库[示例配置](../../examples/studio/scenes.json)可以直接运行。
 
 ## 2. 用定稿切点准备底片和字幕
 
@@ -20,7 +22,7 @@
 | 字段 | 用法 |
 | --- | --- |
 | id、start、end、text | 组件编号、成片起止秒数、场景文字。数组按时间排序，场景不能重叠。场景之间播放原片。 |
-| items、values、unit | 可替换的短标签、对应数值、单位。每个组件的最小示例见[参数全集](../examples/components.json)。用 2–8 个简短标签概括长句，完整原话留在字幕。 |
+| items、values、unit | 可替换的短标签、对应数值、单位。每个组件的最小示例见[参数全集](../../examples/components.json)。用 2–8 个简短标签概括长句，完整原话留在字幕。 |
 | beats | 每项动作相距本场景起点的秒数，按实听关键词填。未指定的项目会在本段内自动排列。 |
 | person、side | studio 全屏原片、corner 原片圆窗、cutout 小抠像、headline 人物身后标题。side 填 left 或 right。A1、A6 使用 headline。结合实际脸的位置选边并抽帧。 |
 | foreground | cutout、headline 需要单独的透明 PNG/WebP 或带透明通道的 WebM/MOV。使用者的口播用与该场景起点同步、时长足够的透明视频。静态抠像适用于插画或照片。 |
@@ -39,8 +41,8 @@
 skill 是本仓库根目录；base 是干净底片，plan 是审定的 JSON，caps 是定稿字幕。输出工程使用新的目录名。样片按场景序号截取，同步重算字幕、声音和画面时间。
 
 ```sh
-npm exec --yes --package=hyperframes@0.8.214 -- python3 "$skill/scripts/dark_tech.py" "$base" "$plan" "$sample_dir" --sample 1 --captions "$caps"
-npx -y hyperframes@0.8.214 render "$sample_dir" --sdr -q delivery -o "$sample_mp4"
+npm exec --yes --package=hyperframes@0.10.14 -- python3 "$skill/scripts/dark_tech.py" "$base" "$plan" "$sample_dir" --sample 1 --captions "$caps"
+npx -y hyperframes@0.10.14 render "$sample_dir" --sdr -q delivery -o "$sample_mp4"
 ```
 
 问用户「全片按这段的字卡、节奏和声音做可以吗？」把调整写回分镜参数；直接改 HTML 的，须在全片对应场景保留相同改动。去掉 --sample，用新目录生成全片，同一条 render 命令导出成品 MP4。逐处核对圆窗/抠像、字幕、推近后的目标边界、音效与原声；抽看返回人物前后的帧，避免跳切和闪黑。

@@ -13,7 +13,7 @@
 
 项目配置在 <项目>/工程文件/work/edit.json。
 """
-import argparse, difflib, json, math, re, subprocess, sys, tempfile
+import argparse, difflib, json, math, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 import numpy as np
@@ -53,15 +53,31 @@ DEFAULT_SIZE = [1080, 1920]      # 画幅和字幕位置可在 edit.json 里用 
 def work(project):
     return Path(project) / 'work'
 
-def cache(project):
+def media_inputs(project):
+    """调色代理和分析音轨。它们是剪辑输入，放在工程内，不放可整目录删除的 临时/。"""
     project = Path(project)
-    return project.parent / '临时' if project.name == '工程文件' else work(project)
+    return work(project) / '制作素材' if project.name == '工程文件' else work(project)
+
+def check_input_paths(project, cfg):
+    project = Path(project).resolve()
+    root = project.parent if project.name == '工程文件' else project
+    temporary = root / '临时'
+    inputs = [project / cfg['transcript']]
+    for clip in cfg['clips']:
+        inputs.extend((project / clip.get('file', ''),
+                       media_inputs(project) / f"graded_{clip['id']}.mp4",
+                       media_inputs(project) / f"a_{clip['id']}.wav"))
+    for path in inputs:
+        if temporary in path.resolve().parents or temporary in Path(os.path.abspath(path)).parents:
+            sys.exit(f'工程输入指向临时目录：{path}。请将依赖移入素材或工程目录，并更新 edit.json 的引用。')
 
 def load_cfg(project):
     p = work(project) / 'edit.json'
     if not p.exists():
         sys.exit(f'没有 {p}，先运行 th init')
-    return json.loads(p.read_text())
+    cfg = json.loads(p.read_text())
+    check_input_paths(project, cfg)
+    return cfg
 
 def save_cfg(project, cfg):
     (work(project) / 'edit.json').write_text(json.dumps(cfg, ensure_ascii=False, indent=1))
@@ -88,26 +104,28 @@ def cmd_init(a):
     if len(set(Path(f).stem for f in a.clip)) != len(a.clip):
         sys.exit('素材文件主名重复，请用唯一名称的副本建项目')
     gam = dict(g.split('=') for g in a.gamma)
+    default_gamma = float(os.environ.get('TH_DEFAULT_GAMMA', 1.0))  # 本机灯光偏暗时由调用方统一设置
     clips = []
     for f in a.clip:
         cid = Path(f).stem
-        clips.append({'id': cid, 'file': f, 'gamma': float(gam.get(cid, 1.0)),
+        clips.append({'id': cid, 'file': f, 'gamma': float(gam.get(cid, default_gamma)),
                       'contrast': 1.0, 'saturation': 1.0})
     draft = '口播逐字稿-待审.md'
     if Path(a.project).name == '工程文件':
         for name in ('素材', '临时', '成品'):
             (Path(a.project).parent / name).mkdir(exist_ok=True)
-        draft = '../临时/' + draft
+        draft = 'work/' + draft
     cfg = {'clips': clips, 'transcript': draft, 'exclude': []}
+    check_input_paths(a.project, cfg)
     save_cfg(a.project, cfg)
     print(json.dumps(cfg, ensure_ascii=False, indent=1))
 
 def cmd_proxy(a):
     cfg = load_cfg(a.project); w = work(a.project)
-    cache(a.project).mkdir(parents=True, exist_ok=True)
+    media_inputs(a.project).mkdir(parents=True, exist_ok=True)
     for c in cfg['clips']:
         src = Path(a.project) / c['file'] if not Path(c['file']).is_absolute() else Path(c['file'])
-        out = cache(a.project) / f"graded_{c['id']}.mp4"
+        out = media_inputs(a.project) / f"graded_{c['id']}.mp4"
         if not out.exists():
             # 默认竖屏 9:16，其他画幅在 edit.json 里写 size；夜景偏暗时调大 gamma
             W, H = cfg.get('size', DEFAULT_SIZE)
@@ -115,7 +133,7 @@ def cmd_proxy(a):
                  f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,hqdn3d=1.5:1.5:4:4,eq=gamma={c['gamma']}:contrast={c.get('contrast', 1.0)}:saturation={c.get('saturation', 1.0)}",
                  '-af', 'loudnorm=I=-16:TP=-1.5', '-ar', '48000', '-c:v', 'libx264', '-crf', '20', '-preset', 'fast',
                  '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', out])
-        wav = cache(a.project) / f"a_{c['id']}.wav"
+        wav = media_inputs(a.project) / f"a_{c['id']}.wav"
         if not wav.exists():
             run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-vn', '-ac', '1', '-ar', SR, wav])
         print('ok', c['id'])
@@ -131,7 +149,7 @@ def cmd_transcribe(a):
         out = w / f"asr_{c['id']}.json"
         if out.exists() and not a.force:
             print('已有', out.name); continue
-        r = transcribe_file(cache(a.project) / f"a_{c['id']}.wav", cfg.get('prompt'))
+        r = transcribe_file(media_inputs(a.project) / f"a_{c['id']}.wav", cfg.get('prompt'))
         out.write_text(json.dumps(r, ensure_ascii=False))
         print('ok', c['id'], len(r['segments']), '段')
 
@@ -147,6 +165,8 @@ DRAFT_HEAD = """# {title} · 口播逐字稿（待审）
 - **[?…]**：没听清或按意思改过的地方。同意就把整个 `[?…]` 删掉；不同意就直接改前面的字；有话要说写在方括号里面。方括号外面别加"确认"之类的字，外面的字都会进字幕。
 
 每段上方引用行里的编号和时间供定位用，反馈时可直接报编号。
+
+句子中间删几个字（口误）会有小跳剪；想保留原声、只在字幕里去掉，在那句后面写"保留原声"。
 
 ---
 """
@@ -288,7 +308,7 @@ def parse_transcript(project, cfg):
     doc = {i: [] for i in ids}; src = None; order = 0
     body = (Path(project) / cfg['transcript']).read_text().split('---', 1)[-1]
     for line in body.splitlines():
-        if line.startswith('## 动效剪辑脚本'):
+        if re.match(r'#+\s*(动效)?剪辑脚本', line):
             break
         if line.lstrip().startswith('>'):
             continue
@@ -373,7 +393,7 @@ def build_cuts(project, cfg):
         if not draft:
             continue
         words = asr_chars(project, cid)
-        audio = Audio(cache(project) / f'a_{cid}.wav')
+        audio = Audio(media_inputs(project) / f'a_{cid}.wav')
         duration = len(audio.x) / SR
         source = ''.join(word[0] for word in words)
         body = ''.join(row[0] for row in draft)
@@ -506,7 +526,7 @@ def voiced_span(au, a, b):
 def tighten_joins(project, cuts):
     aus = {}
     for cid in {c['clip'] for c in cuts}:
-        aus[cid] = Audio(cache(project) / f'a_{cid}.wav')
+        aus[cid] = Audio(media_inputs(project) / f'a_{cid}.wav')
     spans = [voiced_span(aus[c['clip']], c['in'], c['out']) for c in cuts]
     for i in range(1, len(cuts)):
         p, q = cuts[i - 1], cuts[i]
@@ -525,7 +545,7 @@ def tighten_joins(project, cuts):
 
 def settle_tails(project, cuts):
     """确认过的整句范围保持原样，其余边界保护余音与全片结尾。"""
-    aus = {cid: Audio(cache(project) / f'a_{cid}.wav') for cid in {c['clip'] for c in cuts}}
+    aus = {cid: Audio(media_inputs(project) / f'a_{cid}.wav') for cid in {c['clip'] for c in cuts}}
     for i, c in enumerate(cuts):
         if c['locked']:
             continue
@@ -614,7 +634,7 @@ def cmd_report(a):
     rows, _ = timeline(cuts)
     spans = []
     for t, c in rows:
-        au = aus.setdefault(c['clip'], Audio(cache(a.project) / f"a_{c['clip']}.wav"))
+        au = aus.setdefault(c['clip'], Audio(media_inputs(a.project) / f"a_{c['clip']}.wav"))
         spans.append(voiced_span(au, c['in'], c['out']))
     text = lambda c: ''.join(x[0] for x in c['chars'])
     print('== 接口空白（前句尾 + 后句头）')
@@ -682,7 +702,7 @@ def cmd_check(a):
     cfg = load_cfg(a.project)
     cuts = json.loads((work(a.project) / 'cuts.json').read_text())
     aus = {}
-    au = lambda cid: aus.setdefault(cid, Audio(cache(a.project) / f'a_{cid}.wav'))
+    au = lambda cid: aus.setdefault(cid, Audio(media_inputs(a.project) / f'a_{cid}.wav'))
     rows, total = timeline(cuts)
     n_scan = n_join = 0
     print('== 头尾扫描')
@@ -813,7 +833,7 @@ def cmd_render(a):
     ids = list(dict.fromkeys(c['clip'] for c in cuts))
     inputs = []
     for cid in ids:
-        inputs += ['-i', (cache(a.project) / f'graded_{cid}.mp4').resolve()]
+        inputs += ['-i', (media_inputs(a.project) / f'graded_{cid}.mp4').resolve()]
     fc = []
     for i, c in enumerate(cuts):
         s = ids.index(c['clip']); d = c['out'] - c['in']
@@ -831,6 +851,7 @@ def cmd_render(a):
                   "fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=12[vt];"); chain = '[vt]'
     graph = ''.join(fc).rstrip(';')
     out = Path(a.out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
     run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', graph, '-map', chain, '-map', '[a]',
          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
          '-movflags', '+faststart', out], cwd=w)
