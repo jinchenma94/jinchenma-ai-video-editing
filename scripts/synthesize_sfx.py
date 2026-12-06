@@ -26,7 +26,6 @@ SOUNDS = {
         (i * 0.066, 0.09, f, f, 0.25, 0) for i, f in enumerate((440, 554, 660, 880))
     ],
     "coin": [(0, 0.085, 1046, 1046, 0.32, 0), (0.074, 0.22, 1568, 1568, 0.26, 0)],
-    "impact": [(0, 0.18, 160, 62, 0.45, 0.38)],
 }
 # Alternate cues for specific actions; never layer all of them on a scene.
 SOUNDS.update(
@@ -55,10 +54,6 @@ SOUNDS.update(
         "coin-roll": [
             (i * 0.047, 0.09, 1380 - 75 * i, 1740 - 75 * i, 0.21, 0) for i in range(7)
         ],
-        "glitch": [
-            (i * 0.043, 0.022, 205 + 190 * i, 100, 0.28, 0.68) for i in range(5)
-        ],
-        "sweep": [(0, 0.60, 230, 1780, 0.32, 0.78)],
     }
 )
 

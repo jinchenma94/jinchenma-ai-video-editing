@@ -5,9 +5,9 @@
 | 动作 | 可选音效 |
 | --- | --- |
 | 点按钮、选中、单键、连续输入 | click、key-press、typing |
-| 气泡、物体弹出、飞入或长扫过 | bubble、pop、whoosh-short、sweep |
+| 气泡、物体弹出、飞入 | bubble、pop、whoosh-short |
 | 正向确认、出结果、消息、强调、灵感 | confirm、chime、notification、ping、idea |
-| 错误、盖章、轻敲、重击、数字失真 | error、stamp、tap、impact、glitch |
+| 错误、盖章、轻敲 | error、stamp、tap |
 | 轻提醒、包袱、窘迫、离场 | water-drop、comic-croak、comic-pause、sting、quick-exit、double-exit |
 | 脚步、像素升级、金币、支付 | step、level-up、coin、coin-roll、payment |
 
@@ -43,9 +43,7 @@
 **特殊规则：**
 
 - 大字、标题特效只配出现那一下一个 whoosh-short，不叠多层。
-- 重击（impact）只在确实需要把注意力拉到关键内容时用，任意连续 60 秒内最多一次；强冲击类音量在常规基础上再乘约 0.3。
 - 包袱音（quick-exit、double-exit、comic-croak）只用在段子笑点之后。
-- 不推荐 glitch：听起来像画面卡顿。也不要用渐强铺垫（riser）类音效。
 - 一组连续音效确实要配时，每个不重复，按各文件响度把音量统一到相近水平。
 - 特色比喻段落（如像素游戏、升级打怪）可以换成对应风格的轻快音效（step、level-up、coin），低音量踩动作点。
 
