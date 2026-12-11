@@ -47,7 +47,7 @@ class MotionTests(unittest.TestCase):
             "text": "演示",
             "start": 2,
             "end": 4,
-            "media": "studio/sunlight.png",
+            "media": "../templates/motion-kits/assets/model-room-poster.webp",
             "region": [0.9, 0.2, 0.2, 0.2],
         }
         with self.assertRaisesRegex(ValueError, "region"):

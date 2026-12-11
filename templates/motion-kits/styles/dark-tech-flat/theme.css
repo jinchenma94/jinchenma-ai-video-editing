@@ -1,0 +1,340 @@
+/* =====================================================================
+   dark-tech-flat · 暗黑科技扁平风主题
+   材质分工：大画布内 = 扁平哑光暗卡（零 backdrop-filter / 零镜面高光 /
+   零亮白边 / 零外发光 / 零单卡摇摆，仅唯一焦点 2px 实线框）；
+   实拍角落 = 无 backdrop-filter 的实体液态玻璃渐变。
+   ===================================================================== */
+.mk-stage{
+  /* 个人品牌海岛三色 + 功能红 */
+  --sky:#65AFE3; --sky-ink:#101720; --sky-deep:#112A3A; --sky-edge:#3E7FAE;
+  --sand:#F4BD36; --sand-ink:#1A1A1A; --sand-edge:#C8951E;
+  --sea:#66BEB1; --sea-ink:#101E1C;
+  --red:#FF5A67;
+  /* 哑光明度阶梯 */
+  --canvas:#1A1A1A; --card1:#2A292F; --card2:#38373F; --card3:#464650;
+  --term:#121214; --term-bar:#26252A; --dotg:#6E6D75; --track:#4A4952; --wire-mute:#5A5963;
+  /* 白底 macOS 证据窗 */
+  --win:#F0F0F0; --win-bar:#E8E8EA; --win-edge:#C8C8CC;
+  /* 文字灰阶 */
+  --txt:#F5F6FA; --txt2:#B1B0B7; --txt3:#7E7D86;
+  --flat-shadow:0 16px 36px rgba(0,0,0,.42);
+  --mono:"SF Mono",Menlo,"PingFang SC",monospace;
+}
+
+/* ---------- 扁平哑光暗卡（画布内唯一卡片材质） ---------- */
+.dt-flat{background:var(--card1);border-radius:18px;box-shadow:var(--flat-shadow);border:2px solid transparent}
+.dt-flat.lv2{background:var(--card2)}
+.dt-flat.lv3{background:var(--card3)}
+.dt-flat.focus,.dt-focus.focus{border-color:var(--sky)}
+.dt-flat.focus-sand{border-color:var(--sand)}
+.dt-card{padding:26px 30px}
+.dt-card .k{font:800 18px/1 var(--mono);letter-spacing:3px;color:var(--txt3)}
+.dt-card .tt{font-size:38px;font-weight:900;margin-top:14px;line-height:1.15}
+.dt-card .ds{font-size:21px;color:var(--txt2);margin-top:12px;line-height:1.45}
+.dt-card .tt em{font-style:normal;color:var(--sky)}
+.dt-card .tt b{color:var(--sand)}
+
+/* ---------- 胶囊 ---------- */
+.dt-pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;font-weight:800;white-space:nowrap}
+.dt-pill.sky{background:var(--sky);color:var(--sky-ink)}
+.dt-pill.sand{background:var(--sand);color:var(--sand-ink)}
+.dt-pill.dark{background:var(--card2);color:var(--txt)}
+.dt-pill.badge{height:38px;padding:0 16px;font-size:18px;box-shadow:0 6px 14px rgba(0,0,0,.35)}
+.dt-pill.pkt{left:0;top:0;height:42px;padding:0 18px;font-size:19px;box-shadow:0 8px 18px rgba(0,0,0,.4);will-change:transform;opacity:0}
+.dt-pill.pkt.code{font-family:var(--mono);font-weight:700}
+.dt-cap{width:224px;height:66px;padding:0 20px;font-size:24px;gap:10px;box-shadow:0 10px 22px rgba(0,0,0,.35),0 3px 0 var(--sky-edge)}
+.dt-cap svg{width:26px;height:26px;flex:none}
+
+/* ---------- AI Agent 终端 ---------- */
+.dt-term{background:var(--term);border-radius:16px;box-shadow:var(--flat-shadow);overflow:hidden}
+.dt-term .bar{height:46px;background:var(--term-bar);display:flex;align-items:center;gap:9px;padding:0 18px}
+.dt-term .bar i{width:12px;height:12px;border-radius:50%;background:var(--dotg)}
+.dt-term .bar span{margin-left:12px;font:600 18px/1 -apple-system,"PingFang SC",sans-serif;color:var(--txt2);letter-spacing:.5px}
+.dt-term .body{padding:24px 28px;font:500 25px/1.6 var(--mono);color:var(--txt)}
+.dt-term .pr{color:var(--sky);font-weight:700;margin-right:12px}
+.dt-term .cur{display:inline-block;width:13px;height:28px;background:var(--sky);vertical-align:-5px;margin-left:3px}
+.dt-term .resp{color:var(--txt3);font-size:20px;margin-top:8px;opacity:0}
+.dt-term .resp b{color:var(--sea);font-weight:700}
+
+/* ---------- 账号名片 ---------- */
+.dt-acct{display:flex;align-items:center;gap:22px;padding:0 30px}
+.dt-acct .av{width:84px;height:84px;border-radius:50%;background:var(--card2);flex:none;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--sky-deep)}
+.dt-acct .nm{font-size:32px;font-weight:800;letter-spacing:.5px}
+.dt-acct .nm em{font-style:normal;color:var(--txt2);font-weight:600}
+.dt-acct .sub{font-size:19px;color:var(--txt3);margin-top:8px}
+
+/* ---------- 导轨 ---------- */
+.dt-step{width:330px;height:200px;padding:26px 28px}
+.dt-step .no{font:800 22px/1 var(--mono);color:var(--txt3)}
+.dt-step .tt{font-size:38px;font-weight:900;margin-top:16px}
+.dt-step .ds{font-size:20px;color:var(--txt2);margin-top:12px}
+.dt-step .ok{position:absolute;right:20px;top:20px;width:34px;height:34px;border-radius:50%;background:var(--sea);color:var(--sea-ink);font:900 20px/34px sans-serif;text-align:center;opacity:0}
+.dt-step.done .ok{opacity:1}
+.dt-step.focus .no{color:var(--sky)}
+.dt-node{width:30px;height:30px;border-radius:50%;background:var(--card1);border:3px solid var(--track);color:var(--sky-ink);font:900 16px/24px sans-serif;text-align:center}
+.dt-node.on{background:var(--sky);border-color:var(--sky)}
+.dt-node span{opacity:0}.dt-node.on span{opacity:1}
+
+/* ---------- 白底 macOS 证据窗（唯一抬高 Z 的平面元素） ---------- */
+.dt-win{background:var(--win);border-radius:14px;color:#1d1d1f;overflow:hidden;
+  box-shadow:0 3px 0 var(--win-edge),0 30px 60px rgba(0,0,0,.55),0 8px 18px rgba(0,0,0,.3)}
+.dt-win .bar{height:40px;background:var(--win-bar);display:flex;align-items:center;gap:8px;padding:0 16px;position:relative}
+.dt-win .bar i{width:13px;height:13px;border-radius:50%}
+.dt-win .bar span{position:absolute;left:0;right:0;text-align:center;font-size:17px;font-weight:700;color:#4a4a50}
+.dt-win ul{list-style:none;margin:0;padding:14px 30px 0}
+.dt-win li{display:flex;align-items:center;gap:14px;font-size:22px;line-height:1;height:52px;border-bottom:1px solid #dddde1;color:#2a2a2e}
+.dt-win li:last-child{border-bottom:0}
+.dt-win .bx{width:24px;height:24px;border-radius:6px;border:2px solid #b4b4ba;flex:none;display:flex;align-items:center;justify-content:center;font:900 15px/1 sans-serif;color:transparent}
+.dt-win li.chk .bx{background:#2E9C8E;border-color:#2E9C8E;color:#fff}
+.dt-win .tag{margin-left:auto;font-size:16px;font-weight:700;padding:5px 10px;border-radius:6px;background:#e2e2e6;color:#5c5c63}
+.dt-win .tag.wait{background:#FBE7B0;color:#7A5A0B}
+
+/* ---------- 金沙黄结论大卡（每屏最多 1 块） ---------- */
+.dt-gold{background:var(--sand);color:var(--sand-ink);border-radius:24px;padding:38px 46px;box-shadow:0 4px 0 var(--sand-edge),0 28px 60px rgba(0,0,0,.5)}
+.dt-gold .k{font:800 20px/1 var(--mono);letter-spacing:3px;opacity:.62}
+.dt-gold .h{font-size:76px;font-weight:900;line-height:1.14;margin-top:20px;letter-spacing:1px}
+.dt-gold .dt-pill{position:absolute;left:46px;bottom:34px;background:var(--sand-ink);color:var(--sand);height:50px;padding:0 22px;font-size:24px}
+
+/* ---------- 实拍角落液态玻璃（无 backdrop-filter 的实体渐变，零闪烁） ---------- */
+.dt-glass{border-radius:24px;color:#fff;
+  background:
+    radial-gradient(110% 120% at 8% -20%,rgba(255,255,255,.22),transparent 46%),
+    linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 42%,rgba(255,255,255,0) 60%),
+    linear-gradient(180deg,rgba(34,38,46,.62),rgba(18,20,26,.70));
+  border:1px solid rgba(255,255,255,.14);border-top:1.5px solid rgba(255,255,255,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.06),0 26px 60px rgba(0,0,0,.45),0 4px 12px rgba(0,0,0,.25)}
+.dt-glass-card{position:absolute;padding:26px 36px 26px 32px;opacity:0}
+.dt-glass-card .t{display:flex;white-space:nowrap;align-items:center;gap:14px;font-size:42px;font-weight:900;letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.dt-glass-card .t i{width:14px;height:14px;border-radius:50%;background:var(--sky);flex:none}
+.dt-glass-card .t em{font-style:normal;color:var(--sky)}
+.dt-glass-card .s{font:700 18px/1 var(--mono);letter-spacing:5px;color:rgba(255,255,255,.62);margin:14px 0 0 28px}
+.dt-chip{position:absolute;width:380px;padding:22px 28px 24px;opacity:0}
+.dt-chip .l{font-size:22px;font-weight:700;color:rgba(255,255,255,.78);display:flex;align-items:center;gap:10px}
+.dt-chip .l i{width:10px;height:10px;border-radius:50%;flex:none}
+.dt-chip .v{margin-top:10px;font-weight:900;font-size:78px;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+.dt-chip .v small{font-size:28px;font-weight:800;margin-left:10px;letter-spacing:0;color:rgba(255,255,255,.85)}
+.dt-chip.red .v{color:#FF8A93}.dt-chip.red .l i{background:var(--red)}
+.dt-chip.sea .v{color:#8FE0D3}.dt-chip.sea .l i{background:var(--sea)}
+.dt-chip.sky .v{color:#9CD0F2}.dt-chip.sky .l i{background:var(--sky)}
+
+/* ---------- 平台门卡 ---------- */
+.dt-doors-head{display:flex;align-items:center;gap:14px;font-size:26px;font-weight:800;color:var(--txt);opacity:0}
+.dt-doors-head .dt-pill{height:40px;padding:0 18px;font-size:20px}
+.dt-door{width:160px;height:340px;background:var(--card1);border-radius:20px;box-shadow:var(--flat-shadow);border:2px solid transparent;opacity:0}
+.dt-door.focus{border-color:var(--sky)}
+.dt-door .ic{position:absolute;left:50%;top:26px;width:58px;height:58px;margin-left:-29px;border-radius:16px;background:var(--card2);display:flex;align-items:center;justify-content:center}
+.dt-door .ic svg{width:32px;height:32px}
+.dt-door .nm{position:absolute;left:0;right:0;top:98px;text-align:center;font-size:24px;font-weight:800;color:var(--txt)}
+.dt-door .hole{position:absolute;left:16px;right:16px;top:146px;bottom:16px;border-radius:12px;background:#222127;overflow:hidden}
+.dt-door.active .hole{background:var(--sky-deep)}
+.dt-door .cabin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0}
+.dt-door .cabin .lb{font-size:22px;font-weight:800;color:var(--sky);letter-spacing:2px}
+.dt-door .cabin .av{width:54px;height:54px;border-radius:50%;border:2.5px solid var(--sky);display:flex;align-items:center;justify-content:center}
+.dt-door .cabin .stem{width:3px;height:34px;background:var(--sky);border-radius:2px}
+.dt-door .panel{position:absolute;inset:0;background:var(--card3);border-radius:12px;transform-origin:0 50%;will-change:transform}
+.dt-door .panel::after{content:"";position:absolute;right:14px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#2A292F}
+.dt-door .ride{position:absolute;left:50%;top:-20px;height:40px;padding:0 16px;font-size:19px;transform:translateX(-50%);opacity:0;box-shadow:0 6px 14px rgba(0,0,0,.35)}
+
+/* ---------- 3D 爆炸叠层 ---------- */
+.dt-stack{transform-style:preserve-3d}
+.dt-stack .lay{position:absolute;left:0;top:0;border-radius:16px;background:#202024;border:2px solid #34333A;box-shadow:0 24px 48px rgba(0,0,0,.45);overflow:hidden}
+.dt-stack .lay.on{border-color:var(--sky)}
+.dt-stack .lay .lb{height:34px;background:#2A292F;display:flex;align-items:center;gap:7px;padding:0 14px}
+.dt-stack .lay .lb i{width:9px;height:9px;border-radius:50%;background:var(--dotg)}
+.dt-stack .lay .lb span{margin-left:10px;font-size:15px;font-weight:700;color:var(--txt2)}
+.dt-stack .lay .bd{position:absolute;left:16px;right:16px;top:50px;bottom:16px}
+.dt-stack .anc{position:absolute;width:2px;height:2px}
+.dt-stack .box{position:absolute;left:0;top:0;transform-style:preserve-3d}
+.dt-stack .box > div{position:absolute;backface-visibility:visible}
+.dt-stack .box .top{left:0;top:0;border-radius:16px;background:#3A3942;border:3px solid var(--sky);display:flex;align-items:center;justify-content:center}
+.dt-stack .box .wall{background:#2C2B32;border-top:2px solid #4c4b55}
+.dt-stack .box .wall.front{background:#323138;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.dt-stack .box .wall.front .ttl{display:flex;align-items:center;gap:12px;font-size:36px;font-weight:900;color:var(--txt)}
+.dt-stack .box .wall.front .ttl svg{width:36px;height:36px}
+.dt-stack .box .wall.front .chips{display:flex;gap:12px}
+.dt-stack .box .wall.front .chips span{font-size:19px;font-weight:800;padding:6px 14px;border-radius:999px;background:#45444d;color:var(--txt)}
+.dt-stack .box .wall.front .chips span.s{background:var(--sand);color:var(--sand-ink)}
+.dt-stack-pill{position:absolute;left:0;top:0;height:44px;padding:0 20px;font-size:20px;opacity:0;transform-origin:50% 50%}
+.dt-stack-pill svg{width:20px;height:20px}
+.dt-stack-pill.on{background:var(--sky);color:var(--sky-ink)}
+.dt-stack-note{position:absolute;left:0;top:0;width:330px;padding:16px 20px;border-radius:14px;background:var(--card1);box-shadow:var(--flat-shadow);border-left:4px solid var(--sky);opacity:0}
+.dt-stack-note .a{font-size:22px;font-weight:900;color:var(--sky)}
+.dt-stack-note .b{font-size:17px;color:var(--txt2);margin-top:6px;line-height:1.4}
+/* 叠层 UI 模拟元素 */
+.ui-row{height:14px;border-radius:7px;background:#34333A;margin-bottom:12px}
+.ui-row.s{background:var(--sky);opacity:.85}
+.ui-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.ui-grid b{height:96px;border-radius:8px;background:#34333A;display:block}
+.ui-grid b:nth-child(3n+1){background:#3d4f5d}.ui-grid b:nth-child(4n+2){background:#4a4433}
+.ui-kpi{display:flex;gap:12px;margin-bottom:14px}
+.ui-kpi b{flex:1;height:70px;border-radius:10px;background:#2C2B32;display:block;position:relative}
+.ui-kpi b::after{content:"";position:absolute;left:12px;top:14px;width:50%;height:12px;border-radius:6px;background:#4a4952}
+.ui-kpi b:first-child::after{background:var(--sky)}
+
+/* ---------- 人物身后银白大字 ---------- */
+.dt-behind{position:absolute;left:0;right:0;text-align:center;opacity:0;will-change:transform,filter}
+.dt-behind .bigt{display:inline-block;font-weight:900;line-height:1.05;white-space:nowrap;
+  background:linear-gradient(180deg,#fff 0%,#e3e6ea 42%,#9aa0a9 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 12px 36px rgba(0,0,0,.55))}
+.dt-behind .sub{font:800 26px/1 var(--mono);letter-spacing:8px;color:rgba(255,255,255,.55);margin-bottom:18px}
+
+/* ---------- 主角金沙黄大数字 ---------- */
+.dt-hero{display:flex;align-items:baseline;gap:22px;transform-origin:0 0;opacity:0;white-space:nowrap}
+.dt-hero .n{font-weight:900;font-size:300px;line-height:.9;letter-spacing:-6px;color:var(--sand);font-variant-numeric:tabular-nums;text-align:right;
+  text-shadow:0 10px 40px rgba(0,0,0,.45)}
+.dt-hero .u{font-size:92px;font-weight:900;color:var(--txt)}
+.dt-hero-k{font:800 22px/1 var(--mono);letter-spacing:4px;color:var(--txt3);opacity:0}
+
+/* ---------- 扁平哑光柱状排行 ---------- */
+.dt-rank{padding:40px 50px}
+.dt-rank .hd{display:flex;align-items:baseline;gap:18px}
+.dt-rank .hd .k{font:800 20px/1 var(--mono);letter-spacing:3px;color:var(--txt3)}
+.dt-rank .hd .tt{font-size:44px;font-weight:900}
+.dt-rank .rows{margin-top:34px;display:flex;flex-direction:column;gap:22px}
+.dt-rank .r{display:grid;grid-template-columns:58px 330px 1fr;align-items:center;gap:18px}
+.dt-rank .r .no{font:900 30px/1 var(--mono);color:var(--txt3)}
+.dt-rank .r .lb{font-size:30px;font-weight:800;color:var(--txt);white-space:nowrap}
+.dt-rank .r .tr{position:relative;height:56px}
+.dt-rank .r .bar{position:absolute;left:0;top:0;bottom:0;border-radius:12px;background:var(--card2);transform-origin:0 50%}
+.dt-rank .r .val{position:absolute;top:50%;transform:translateY(-50%);font:900 30px/1 var(--mono);color:var(--txt2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dt-rank .r.top .no{color:var(--sky)}
+.dt-rank .r.top .bar{background:var(--sky)}
+.dt-rank .r.top .val{color:var(--sky)}
+.dt-rank.sand .r.top .no,.dt-rank.sand .r.top .val{color:var(--sand)}
+.dt-rank.sand .r.top .bar{background:var(--sand)}
+
+/* ---------- 规范速查 ---------- */
+.dt-sw{width:196px;opacity:0}
+.dt-sw .c{height:96px;border-radius:14px;box-shadow:var(--flat-shadow)}
+.dt-sw .n{font-size:20px;font-weight:800;margin-top:14px;color:var(--txt)}
+.dt-sw .x{font:600 16px/1 var(--mono);margin-top:7px;color:var(--txt3);letter-spacing:.5px}
+.dt-label{font:800 17px/1 var(--mono);letter-spacing:3px;color:var(--txt3);white-space:nowrap;opacity:0}
+.dt-shotframe{border-radius:16px;overflow:hidden;background-size:cover;background-position:center;box-shadow:var(--flat-shadow);opacity:0}
+.dt-production-screenshot{position:absolute;top:80px;bottom:216px;display:grid;place-items:center;opacity:0}
+.dt-production-screenshot figure{position:relative;margin:0;line-height:0}
+.dt-production-screenshot img{display:block;max-width:100%;max-height:784px;object-fit:contain}
+.dt-production-target{position:absolute;border:4px solid #F4BD36;border-radius:6px;opacity:0}
+.dt-head{opacity:0}
+.dt-head .k{font:800 20px/1 var(--mono);letter-spacing:4px;color:var(--sky)}
+.dt-head .tt{font-size:52px;font-weight:900;margin-top:14px;letter-spacing:1px}
+
+/* ---------- 胶囊补充色 ---------- */
+.dt-pill.red{background:var(--red);color:#fff}
+.dt-pill.red-soft{background:#4A2A30;color:#FF8A93}
+.dt-pill.sea{background:var(--sea);color:var(--sea-ink)}
+
+/* ---------- 11. 左右双栏对称对比 ---------- */
+.dt-cmp{padding:34px 38px 30px}
+.dt-cmp .hd{display:flex;align-items:center;gap:16px}
+.dt-cmp .hd .dt-pill{height:40px;padding:0 18px;font-size:20px}
+.dt-cmp .hd .tt{font-size:40px;font-weight:900;letter-spacing:.5px;white-space:nowrap}
+.dt-cmp ul{list-style:none;margin:34px 0 0;padding:0;display:flex;flex-direction:column;gap:18px}
+.dt-cmp li{display:flex;align-items:center;gap:16px;height:72px;padding:0 22px;border-radius:14px;background:var(--card2);font-size:28px;font-weight:700;color:var(--txt);white-space:nowrap}
+.dt-cmp li i{width:36px;height:36px;border-radius:50%;flex:none;font:900 20px/36px sans-serif;text-align:center;font-style:normal}
+.dt-cmp.l li i{background:#4A2A30;color:var(--red)}
+.dt-cmp.l li span{color:var(--txt2)}
+.dt-cmp.r li i{background:var(--sea);color:var(--sea-ink)}
+.dt-cmp-hub{width:18px;height:18px;border-radius:50%;background:var(--sky)}
+.dt-cmp-pills{display:flex;flex-direction:column;align-items:center;gap:18px}
+.dt-cmp-pills .dt-pill{height:54px;padding:0 26px;font-size:25px;box-shadow:0 10px 22px rgba(0,0,0,.35),0 3px 0 var(--sky-edge)}
+
+/* ---------- 12. 概念词阵 ---------- */
+.dt-mx-cat{display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--card2);font-size:30px;font-weight:900;letter-spacing:4px;color:var(--txt);border:2px solid transparent}
+.dt-mx-cat.on{background:var(--sky);color:var(--sky-ink)}
+.dt-mx-card{display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;color:var(--txt);border-radius:16px;white-space:nowrap}
+
+/* ---------- 13. 拆解 → 单点聚焦 ---------- */
+.dt-split-root{display:flex;align-items:center;justify-content:center;gap:16px;font-size:38px;font-weight:900;letter-spacing:1px;white-space:nowrap}
+.dt-split-root .k{font:800 16px/1 var(--mono);letter-spacing:3px;color:var(--txt3)}
+.dt-split-card{display:flex;align-items:center;justify-content:center;gap:14px;font-size:36px;font-weight:900;white-space:nowrap}
+.dt-split-card .no{font:800 20px/1 var(--mono);color:var(--txt3)}
+.dt-split-card.focus-sand .no{color:var(--sand)}
+.dt-split-sub{display:flex;align-items:center;justify-content:center;gap:14px;font-size:28px;font-weight:800;white-space:nowrap}
+.dt-split-sub i{width:12px;height:12px;border-radius:50%;background:var(--sky);flex:none}
+
+/* ---------- 14. 评论消息流 + AI 起草 ---------- */
+.dt-msg{display:flex;align-items:center;gap:20px;padding:0 26px;border-radius:20px}
+.dt-msg .av{width:58px;height:58px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:var(--txt)}
+.dt-msg .mb{min-width:0;flex:1}
+.dt-msg .nm{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:800;color:var(--txt2);white-space:nowrap}
+.dt-msg .nm small{font-size:16px;font-weight:600;color:var(--txt3)}
+.dt-msg .nm .dt-pill{height:28px;padding:0 12px;font-size:15px}
+.dt-msg .tx{font-size:28px;font-weight:700;color:var(--txt);margin-top:6px;white-space:nowrap}
+.dt-msg .cnt{flex:none;height:40px;padding:0 16px;font-size:19px}
+.dt-reply{padding:24px 30px 26px}
+.dt-reply .hd{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:900;color:var(--sky)}
+.dt-reply .hd i{width:12px;height:12px;border-radius:50%;background:var(--sky)}
+.dt-reply .hd .dr{margin-left:auto;font:700 16px/1 var(--mono);letter-spacing:2px;color:var(--txt3)}
+.dt-reply .tx{font-size:25px;line-height:1.55;color:var(--txt);margin-top:12px;padding-right:150px}
+.dt-reply .cur{display:inline-block;width:3px;height:26px;background:var(--sky);vertical-align:-4px;margin-left:3px}
+.dt-reply .ok{position:absolute;right:26px;bottom:24px;height:40px;padding:0 16px;font-size:19px}
+
+/* ---------- 15. 垂直时间轴 ---------- */
+.dt-vt-head{height:52px;padding:0 24px;font-size:24px;gap:12px}
+.dt-vt-head i{width:12px;height:12px;border-radius:50%;background:var(--sky)}
+.dt-vt-card{display:flex;align-items:center;gap:28px;padding:0 30px}
+.dt-vt-card .yr{font:900 40px/1 var(--mono);color:var(--txt3);font-variant-numeric:tabular-nums;flex:none}
+.dt-vt-card.done .yr{color:var(--sky)}
+.dt-vt-card .tt{font-size:32px;font-weight:900;white-space:nowrap}
+.dt-vt-card .ds{font-size:20px;color:var(--txt2);margin-top:8px;white-space:nowrap}
+.dt-vt-card .tg{margin-left:auto;height:38px;padding:0 16px;font-size:19px}
+
+/* ---------- 16. 趋势折线图 ---------- */
+.dt-trend{overflow:visible}
+.dt-trend .hd{position:absolute;left:46px;right:46px;top:40px;display:flex;align-items:baseline;gap:18px}
+.dt-trend .hd .k{font:800 20px/1 var(--mono);letter-spacing:3px;color:var(--txt3)}
+.dt-trend .hd .tt{font-size:42px;font-weight:900}
+.dt-trend .hd .lg{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;color:var(--txt2)}
+.dt-trend .hd .lg i{width:26px;height:6px;border-radius:3px;margin-left:14px}
+.dt-trend .hd .lg i.m{background:var(--sky)}.dt-trend .hd .lg i.b{background:#6E6D75}
+.dt-trend svg{position:absolute;left:0;top:0;overflow:visible}
+.dt-trend .ax text{font:700 18px var(--mono);fill:var(--txt3)}
+.dt-trend .knee{position:absolute;height:46px;padding:0 20px;font-size:22px;transform-origin:50% 100%;translate:-50% 0;opacity:0;box-shadow:0 8px 18px rgba(0,0,0,.35)}
+.dt-trend .kl,.dt-trend .kd{opacity:0}
+.dt-trend .tip{position:absolute;display:flex;align-items:baseline;gap:6px;white-space:nowrap;opacity:0}
+.dt-trend .tip .n{font:900 40px/1 var(--mono);color:var(--sky);text-align:right}
+.dt-trend .tip small{font-size:18px;font-weight:700;color:var(--txt2)}
+.dt-trend .bt{position:absolute;font-size:19px;font-weight:700;color:var(--txt3);white-space:nowrap;opacity:0}
+
+/* ---------- 17. 截图聚焦：暗色数据工作台（纯代码绘制，示例数据） ---------- */
+.dt-dash{background:#18181B;border-radius:20px;box-shadow:0 30px 60px rgba(0,0,0,.5);overflow:hidden;border:2px solid #2A292F}
+.dt-dash .nav{height:76px;background:#212125;display:flex;align-items:center;gap:26px;padding:0 30px;border-bottom:1.5px solid #2F2E35}
+.dt-dash .nav .logo{width:34px;height:34px;border-radius:10px;background:var(--sky);flex:none}
+.dt-dash .nav b{font-size:24px;font-weight:900;margin-right:16px;white-space:nowrap}
+.dt-dash .nav .tab{font-size:20px;font-weight:700;color:var(--txt3);white-space:nowrap;padding:8px 0}
+.dt-dash .nav .tab.on{color:var(--txt);box-shadow:inset 0 -3px 0 var(--sky)}
+.dt-dash .nav .search{margin-left:auto;width:340px;height:44px;border-radius:12px;background:#2A292F;display:flex;align-items:center;gap:10px;padding:0 16px;font-size:18px;color:var(--txt3)}
+.dt-dash .nav .me{width:40px;height:40px;border-radius:50%;background:#3d4f5d;flex:none}
+.dt-dash .sub{display:flex;align-items:baseline;gap:16px;padding:26px 34px 0}
+.dt-dash .sub span{font-size:26px;font-weight:900}
+.dt-dash .sub em{font-style:normal;font:600 17px var(--mono);color:var(--txt3)}
+.dt-dash .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding:20px 34px 0}
+.dt-dash .kpi{position:relative;height:160px;border-radius:16px;background:#232327;padding:20px 24px}
+.dt-dash .kpi .l{font-size:19px;font-weight:700;color:var(--txt2)}
+.dt-dash .kpi .v{font-size:48px;font-weight:900;margin-top:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dt-dash .kpi .v small{font-size:22px;font-weight:800;margin-left:6px;color:var(--txt2)}
+.dt-dash .kpi .d{font:700 17px var(--mono);color:var(--sea);margin-top:8px}
+.dt-dash .kpi svg{position:absolute;right:20px;bottom:22px}
+.dt-dash .tbl{margin:24px 34px 0;border-radius:16px;background:#1F1F23;overflow:hidden}
+.dt-dash .th,.dt-dash .tr{display:grid;grid-template-columns:2.4fr 1fr 1fr 1fr 1fr;align-items:center;padding:0 26px;font-size:20px}
+.dt-dash .th{height:52px;color:var(--txt3);font-weight:700;background:#252529}
+.dt-dash .tr{height:62px;border-top:1px solid #2A292F;color:var(--txt);font-weight:600;font-variant-numeric:tabular-nums}
+.dt-dash .tr span:first-child{display:flex;align-items:center;gap:14px;white-space:nowrap}
+.dt-dash .tr span:first-child i{width:58px;height:36px;border-radius:7px;background:#34333A;flex:none}
+.dt-dash .tr:nth-child(3) span:first-child i{background:#3d4f5d}
+.dt-focusbox{border:2.5px solid var(--sky);border-radius:20px}
+.dt-callout{height:54px;padding:0 24px;font-size:24px;box-shadow:0 10px 22px rgba(0,0,0,.4)}
+
+/* ---------- 18. 环形占比 + 点阵 ---------- */
+.dt-ring .k,.dt-dots .k{position:absolute;left:38px;top:34px;font-size:26px;font-weight:900;white-space:nowrap}
+.dt-ring svg{position:absolute;left:50%;top:116px;margin-left:-180px}
+.dt-ring .c{position:absolute;left:0;right:0;top:116px;height:360px;display:flex;align-items:center;justify-content:center}
+.dt-ring .c .nw{display:flex;align-items:baseline;gap:4px}
+.dt-ring .c .n{font:900 108px/1 -apple-system,"PingFang SC",sans-serif;color:var(--sand);letter-spacing:-3px;text-align:right}
+.dt-ring .c small{font-size:44px;font-weight:900;color:var(--sand)}
+.dt-dots .g{position:absolute;left:50%;top:120px;transform:translateX(-50%);display:grid;gap:22px}
+.dt-dots .g i{display:block;width:36px;height:36px;border-radius:50%;background:var(--card2)}
+.dt-dots .g i.on{background:var(--sky)}
+.dt-dots .cap{position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:30px;font-weight:800;color:var(--txt);white-space:nowrap}
+.dt-dots .cap .n{font:900 52px/1 -apple-system,"PingFang SC",sans-serif;color:var(--sky);margin-right:8px;text-align:right}
+.dt-dots .cap em{font-style:normal;font-size:22px;color:var(--txt3);margin-left:12px}

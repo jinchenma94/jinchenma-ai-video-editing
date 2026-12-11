@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>口播动效风格库</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../core/stage.css">
+<link rel="stylesheet" id="theme-css" href="">
+<style>
+:root{--bg:#0d0d0f;--panel:#151518;--panel2:#1b1b1f;--line:#2a2a30;--ink:#ececf0;--mute:#8e8e98;--dim:#5e5e66;--sky:#65AFE3;--sky-ink:#101720;--sand:#F4BD36}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;display:grid;grid-template-rows:56px 1fr;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+/* 顶栏 */
+#top{display:flex;align-items:center;gap:18px;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+#top h1{font-size:16px;font-weight:800;margin:0;letter-spacing:.5px;white-space:nowrap}
+#top h1 span{color:var(--mute);font-weight:600}
+#styles{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-left:auto}
+#styles button{border:0;background:transparent;padding:7px 14px;color:var(--mute);white-space:nowrap}
+#styles button.on{background:#26262c;color:var(--ink);font-weight:700}
+#styles button.on b{color:var(--sky)}
+#addStyle{border:1px dashed #3a3a42;background:transparent;border-radius:9px;padding:7px 12px;color:var(--mute);white-space:nowrap;position:relative}
+#addStyle:hover{color:var(--ink);border-color:var(--sky)}
+#addTip{position:absolute;right:0;top:44px;width:380px;padding:14px 16px;border-radius:10px;background:#1d1d22;border:1px solid var(--line);color:var(--ink);text-align:left;font-size:13px;line-height:1.65;display:none;z-index:20;box-shadow:0 20px 40px rgba(0,0,0,.5)}
+#addTip code{font:12px "SF Mono",Menlo,monospace;color:var(--sky)}
+#addStyle.open #addTip{display:block}
+/* 主体 */
+#main{display:grid;grid-template-columns:270px 1fr;min-height:0}
+#side{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px 10px 30px}
+#side .g{margin:14px 8px 6px;font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase}
+#side .g b{color:var(--mute);font-weight:700;letter-spacing:.5px;text-transform:none;font-size:12px;margin-left:6px}
+#side a{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:13px}
+#side a:hover{background:var(--panel2)}
+#side a.on{background:#20262c;box-shadow:inset 2px 0 0 var(--sky)}
+#side a i{font:700 11px "SF Mono",Menlo,monospace;color:var(--dim);font-style:normal}
+#side a.on i{color:var(--sky)}
+#side a em{font:600 11px "SF Mono",Menlo,monospace;color:var(--mute);font-style:normal}
+#side a small{display:block;color:var(--dim);font:11px "SF Mono",Menlo,monospace}
+#center{display:flex;flex-direction:column;gap:10px;padding:12px 20px 14px;min-width:0;min-height:0;overflow:hidden}
+#head{display:flex;align-items:baseline;gap:12px;flex:none}
+#head h2{margin:0;font-size:17px;line-height:1.25}
+#head code{font:12px "SF Mono",Menlo,monospace;color:var(--mute)}
+/* 舞台外框：按容器宽高比自动取最大 16:9，保证一屏完整容纳视频 + 控制条 + 底部信息卡 */
+#stageWrap{flex:1 1 0;min-height:240px;min-width:0;display:flex;align-items:center;justify-content:center;container-type:size}
+#frame{position:relative;width:min(100cqw,calc(100cqh * 16 / 9));height:min(100cqh,calc(100cqw * 9 / 16));border-radius:12px;overflow:hidden;background:#000;box-shadow:0 18px 46px rgba(0,0,0,.55)}
+#host{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#err{position:absolute;inset:auto 12px 12px 12px;padding:8px 12px;border-radius:8px;background:#3a1b1f;color:#ffb3ba;border:1px solid #FF5A67;font-size:13px;display:none;z-index:5}
+/* 播放条 */
+#bar{display:flex;align-items:center;gap:10px;flex:none;flex-wrap:wrap;padding-top:4px}
+#bar button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 12px}
+#bar #play{background:var(--sky);border-color:var(--sky);color:var(--sky-ink);font-weight:800;min-width:84px}
+#bar .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#bar .seg button{border:0;border-radius:0;background:transparent;color:var(--mute);padding:5px 10px}
+#bar .seg button.on{background:#2a2a31;color:var(--ink);font-weight:700}
+#scrubWrap{flex:1;min-width:200px;position:relative;display:flex;align-items:center}
+#scrub{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:var(--line);outline:none;cursor:pointer;margin:0}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--sky)}
+#marks{position:absolute;left:0;right:0;top:-15px;height:12px;pointer-events:none}
+#marks span{position:absolute;transform:translateX(-1px);font:10px "SF Mono",Menlo,monospace;color:var(--dim);white-space:nowrap;pointer-events:auto;cursor:pointer;border-left:1px solid #3a3a42;padding-left:4px}
+#marks span:hover{color:var(--sky)}
+#tc{font:600 13px/1 "SF Mono",Menlo,monospace;min-width:116px;text-align:center}
+#tilt.on{border-color:var(--sand);color:var(--sand)}
+/* 信息卡：固定占屏底 21–24% 高度，内部自带滚动，整页无需上下滚 */
+#info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:12px;flex:none;height:clamp(176px,24vh,268px);min-height:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:1px;color:var(--mute);font-weight:800;display:flex;align-items:center;gap:8px;flex:none}
+.card .body{flex:1 1 0;min-height:0;overflow:auto;padding-right:4px}
+.card p{margin:0;font-size:13.5px;line-height:1.65}
+.card ul{margin:8px 0 0;padding-left:18px;color:#c9c9d1;font-size:12.5px;line-height:1.65}
+.card ul code{font:12px "SF Mono",Menlo,monospace;color:var(--sky)}
+#copy{margin-left:auto;border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:3px 10px;font-size:12px;color:var(--ink)}
+#copy.ok{border-color:#66BEB1;color:#66BEB1}
+pre{margin:0;flex:1 1 0;min-height:0;overflow:auto;background:#0f0f12;border:1px solid #222228;border-radius:8px;padding:10px 12px;font:12px/1.55 "SF Mono",Menlo,monospace;color:#d8d8de;white-space:pre;tab-size:2}
+pre .kw{color:#c792ea}pre .fn{color:#65AFE3}pre .st{color:#c3e88d}pre .cm{color:#5e6470}pre .nu{color:#F4BD36}
+@media (max-height:700px),(max-width:960px){
+  #center{overflow-y:auto}
+  #stageWrap{flex:none;container-type:normal;min-height:0}
+  #frame{width:100%;height:auto;aspect-ratio:16/9}
+  #info{height:auto;grid-template-columns:1fr}
+  .card{overflow:visible}
+  pre{max-height:300px}
+}
+@media (max-width:760px){#main{grid-template-columns:1fr}#side{display:none}}
+</style>
+</head>
+<body>
+<header id="top">
+  <h1>口播动效风格库 · 统一展厅 <span>/ 整体共用底座 · 各风格独立扩展</span></h1>
+  <div id="styles"></div>
+  <button id="addStyle" type="button">+ 新增风格说明
+    <div id="addTip">
+      <b>新增一套风格只需 2 步：</b><br>
+      1. 复制 <code>styles/dark-tech-flat/</code> 为 <code>styles/&lt;new-id&gt;/</code>，改 <code>theme.css</code> / <code>components.js</code>，在 <code>demos.js</code> 导出 <code>GROUPS</code> 与 <code>DEMOS</code>，写好 <code>SPEC.md</code>；<br>
+      2. 在 <code>styles/registry.js</code> 的 <code>STYLES</code> 里加一行注册。<br>
+      <span style="color:#8e8e98">core/ 底座（舞台、水印、字幕、运镜、人物）所有风格共用，不要复制。</span>
+    </div>
+  </button>
+</header>
+<div id="main">
+  <nav id="side"></nav>
+  <section id="center">
+    <div id="head"><h2 id="dTitle">—</h2><code id="dId"></code></div>
+    <div id="stageWrap"><div id="frame"><div id="host"></div><div id="err"></div></div></div>
+    <div id="bar">
+      <button id="play" type="button">▶ 播放</button>
+      <button id="replay" type="button">↺ 重播</button>
+      <span class="seg" id="spd"><button data-s="0.5" type="button">0.5×</button><button data-s="1" class="on" type="button">1×</button><button data-s="1.5" type="button">1.5×</button></span>
+      <div id="scrubWrap"><div id="marks"></div><input type="range" id="scrub" min="0" max="10" step="0.01" value="0"></div>
+      <span id="tc">00.0s / 00.0s</span>
+      <button id="tilt" class="on" type="button">3D 透视 开</button>
+    </div>
+    <div id="info">
+      <div class="card"><h3>适用口播场景</h3><div class="body"><p id="scene"></p><ul id="params"></ul></div></div>
+      <div class="card"><h3>直接复用代码 <span style="font-weight:600;letter-spacing:0;color:#5e5e66">build 函数原文 · 所见即所调</span><button id="copy" type="button">复制</button></h3><pre id="code"></pre></div>
+    </div>
+  </section>
+</div>
+<script src="../vendor/gsap.min.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

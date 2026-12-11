@@ -3,11 +3,11 @@
     "id": "C1a",
     "start": 0,
     "end": 2,
-    "text": "月面亮度的变化",
+    "text": "制作进度",
     "items": [
-      "月牙",
-      "半月",
-      "满月"
+      "录制",
+      "剪辑",
+      "交付"
     ]
   },
   {
@@ -27,7 +27,7 @@
     "end": 6,
     "text": "讲解者回到画布",
     "person": "cutout",
-    "foreground": "studio/presenter.webp",
+    "foreground": "../templates/motion-kits/assets/model-person-poster.webp",
     "items": [
       "原声",
       "字幕",
@@ -38,10 +38,10 @@
     "id": "C3",
     "start": 6,
     "end": 8,
-    "text": "月光从哪里来",
+    "text": "粗剪怎么审",
     "items": [
-      "月球自己发光吗？",
-      "月面反射太阳光"
+      "先听哪里",
+      "检查接口和气口"
     ]
   },
   {
@@ -73,14 +73,14 @@
     "id": "C5b",
     "start": 12,
     "end": 14,
-    "text": "望向夜空",
+    "text": "可以使用的画面",
     "items": [
-      "行星",
-      "星座",
-      "月球",
-      "星云",
-      "彗星",
-      "恒星"
+      "人物",
+      "录屏",
+      "截图",
+      "对比",
+      "图表",
+      "总结"
     ],
     "focus": 2,
     "highlights": [
@@ -92,8 +92,8 @@
     "id": "A1",
     "start": 14,
     "end": 16,
-    "text": "月有圆缺",
-    "foreground": "studio/presenter.webp"
+    "text": "口播怎么剪",
+    "foreground": "../templates/motion-kits/assets/model-person-poster.webp"
   },
   {
     "id": "A2",
@@ -132,9 +132,9 @@
     "id": "A5",
     "start": 22,
     "end": 24,
-    "text": "月相周期",
+    "text": "预计耗时",
     "items": [
-      "从一次满月到下一次"
+      "从录制到审定"
     ],
     "values": [
       29.5
@@ -146,7 +146,7 @@
     "start": 24,
     "end": 26,
     "text": "看见重点",
-    "foreground": "studio/presenter.webp"
+    "foreground": "../templates/motion-kits/assets/model-person-poster.webp"
   },
   {
     "id": "A7",
@@ -164,7 +164,7 @@
     "id": "A8",
     "start": 28,
     "end": 30,
-    "text": "上弦月的亮面占比",
+    "text": "已完成片段占比",
     "values": [
       50
     ]
@@ -243,11 +243,11 @@
     "id": "B6",
     "start": 42,
     "end": 44,
-    "text": "月盘亮面占比",
+    "text": "各阶段完成度",
     "items": [
-      "满月",
-      "上弦月",
-      "新月"
+      "录制",
+      "剪辑",
+      "复核"
     ],
     "values": [
       100,
@@ -353,12 +353,12 @@
     "id": "B15",
     "start": 60,
     "end": 62,
-    "text": "从新月到满月",
+    "text": "本周完成进度",
     "items": [
-      "新月",
-      "娥眉月",
-      "上弦月",
-      "满月"
+      "周一",
+      "周二",
+      "周三",
+      "周四"
     ],
     "values": [
       0,
@@ -366,15 +366,15 @@
       50,
       100
     ],
-    "unit": "亮面比例（%）",
+    "unit": "完成比例（%）",
     "focus": 2
   },
   {
     "id": "B16",
     "start": 62,
     "end": 64,
-    "text": "观察月球的明暗交界",
-    "media": "studio/sunlight.png",
+    "text": "聚焦讲解者",
+    "media": "../templates/motion-kits/assets/model-room-poster.webp",
     "region": [
       0.18,
       0.1,

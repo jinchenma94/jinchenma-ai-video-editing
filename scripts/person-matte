@@ -1,12 +1,16 @@
 #!/bin/sh
-# Extract only the scene interval. Preserve alpha for headline and cutout layouts.
+# 从本段底片提取 Vision Alpha 遮罩，保留原片颜色。
 set -eu
 if [ "$#" -ne 4 ]; then
     echo "usage: person-matte CLEAN.mp4 START_SECONDS DURATION_SECONDS FOREGROUND.webm" >&2
     exit 2
 fi
 test ! -e "$4" || { echo "output already exists" >&2; exit 1; }
-frames=$(mktemp -d)
-trap 'rm -rf "$frames"' EXIT
-swift "$(dirname "$0")/person_matte.swift" "$1" "$frames" "$2" "$3"
-ffmpeg -v error -n -framerate 30 -i "$frames/%06d.png" -c:v libvpx-vp9 -auto-alt-ref 0 -pix_fmt yuva420p -crf 25 -b:v 0 -an "$4"
+python3 - "$(dirname "$0")" "$@" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from stage.motion_kits import matte_segment
+
+source, start, duration, output = sys.argv[2:]
+matte_segment(source, output, start=float(start), duration=float(duration))
+PY

@@ -40,7 +40,7 @@ def main():
                 parser.error(f'需要可读的图片或 MP4：{src}')
     binary = shutil.which('hyperframes')
     if not binary:
-        parser.error('请用 README 指定的 npm exec 命令加载 HyperFrames')
+        parser.error('请用 styles/dark-tech/legacy-workflow.md 指定的 npm exec 命令加载 HyperFrames')
     vendor = Path(binary).resolve()
     gsap = next((p for parent in vendor.parents if parent.name == 'hyperframes'
                  for p in sorted(parent.glob('dist/vendor/npm/gsap@*/dist/gsap.min.js'))), None)

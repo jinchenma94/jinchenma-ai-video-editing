@@ -1,0 +1,66 @@
+/* =====================================================================
+   motion-kits · core/stage.css
+   所有风格共用的舞台底座：1920×1080 舞台 / 30° 银金水印 / 3D 视口 /
+   实拍与人物层 / 正式双语字幕（白字粗黑描边）/ 右下 meta 角标。
+   风格相关的组件样式放在 styles/<style>/theme.css，不写在这里。
+   ===================================================================== */
+
+.mk-stage{
+  --mk-canvas:#1A1A1A;
+  --mk-hl:#F4BD36;              /* 字幕重点词：金沙黄 */
+  --mk-sub-zh:52px; --mk-sub-zh-stroke:6px;
+  --mk-sub-en:30px; --mk-sub-en-stroke:3.8px;
+  --mk-meta:#8E8E98;
+  position:relative;width:1920px;height:1080px;overflow:hidden;
+  background:var(--mk-canvas);color:#F5F6FA;
+  font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.mk-stage *{box-sizing:border-box}
+
+/* ---------- Layer 0：30° 银金斜排水印（.namebg） ---------- */
+.mk-stage .namebg{position:absolute;inset:0;overflow:hidden;background:var(--mk-canvas)}
+/* 负外扩 -900px：镜头最大缩放 / 平移时也不露边 */
+.mk-stage .namebg .par{position:absolute;inset:-900px;filter:blur(2.5px);will-change:transform}
+.mk-stage .namebg .rows{position:absolute;left:50%;top:50%;width:12000px;transform:translate(-50%,-50%) rotate(-30deg)}
+.mk-stage .namebg .row{white-space:nowrap;font:900 112px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;letter-spacing:2px}
+.mk-stage .namebg .row b{font-weight:900;background:linear-gradient(100deg,#2e2c29 0%,#3d3729 45%,#2e2c29 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mk-stage .namebg .row i{font:italic 900 112px "Helvetica Neue",Arial,sans-serif;color:transparent;-webkit-text-stroke:2px #4f493a;margin:0 56px;letter-spacing:-1px}
+.mk-stage .namebg .vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 72% at 50% 48%,transparent 45%,rgba(0,0,0,.42) 100%)}
+
+/* ---------- Layer 1：2.5D 视口 / 摄像机 / 共面大画布 ---------- */
+.mk-stage #viewport-3d{position:absolute;inset:0;perspective:1600px;perspective-origin:50% 50%}
+.mk-stage #camera-rig{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;transform-origin:0 0}
+.mk-stage #world-plane{position:absolute;left:0;top:0;transform-style:preserve-3d}
+.mk-stage #world-plane > .mk-wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+/* 世界坐标元素：一律 absolute，left/top 即画布坐标 */
+.mk-stage .W{position:absolute}
+
+/* ---------- Layer 2：实拍 / 身后层 / 人物 ---------- */
+.mk-stage #shot{position:absolute;left:0;top:0;width:1920px;height:1080px;background-position:center;background-size:cover;transform-origin:0 0;opacity:0;overflow:hidden;will-change:transform}
+/* 圆形小窗外圈：2px 细白边 + 柔和暗投影，无发光；几何与透明度由 engine 逐帧驱动 */
+.mk-stage #pip-ring{position:absolute;left:0;top:0;width:0;height:0;border-radius:50%;border:2px solid rgba(255,255,255,.72);
+  box-shadow:0 18px 40px rgba(0,0,0,.52);opacity:0;pointer-events:none}
+/* 身后层：人物身后大字等，必须在人物之下 */
+.mk-stage #backdrop{position:absolute;inset:0;pointer-events:none}
+/* 人物：全屏实拍对齐 / 底角 ~38% 抠像 / 底部居中 ~34% 抠像 / 身后大字 4/7 高度居中；圆形小窗由 #shot 圆形裁切实现 */
+.mk-stage #person{position:absolute;left:0;top:0;width:1920px;height:1080px;background-position:0 0;background-size:1920px 1080px;background-repeat:no-repeat;
+  transform-origin:0 0;opacity:0;will-change:transform;overflow:hidden}
+.mk-stage .mk-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+
+/* ---------- Layer 3：屏幕空间 HUD（实拍角落玻璃卡、引线标签等） ---------- */
+.mk-stage #hud{position:absolute;inset:0;pointer-events:none}
+.mk-stage #hud > svg.mk-hudlines{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:visible}
+
+/* ---------- 右下 meta 角标 ---------- */
+.mk-stage .meta-footer{position:absolute;right:46px;bottom:30px;text-align:right;font:500 15px/1.55 "SF Mono",Menlo,"PingFang SC",monospace;color:var(--mk-meta);letter-spacing:.5px;opacity:0;text-shadow:0 1px 3px rgba(0,0,0,.65)}
+
+/* ---------- 正式双语字幕：白字 + 粗黑描边，严禁黑色底条 ---------- */
+.mk-stage .mk-subs{position:absolute;left:0;right:0;bottom:40px;text-align:center;pointer-events:none;visibility:hidden}
+.mk-stage .mk-subs .zh,.mk-stage .mk-subs .en{display:block;color:#fff;white-space:nowrap;background:none}
+.mk-stage .mk-subs .zh{font-size:var(--mk-sub-zh);font-weight:800;line-height:1.22;letter-spacing:1px;
+  -webkit-text-stroke:var(--mk-sub-zh-stroke) #000;paint-order:stroke fill;text-shadow:0 2px 8px rgba(0,0,0,.45)}
+.mk-stage .mk-subs .en{font-size:var(--mk-sub-en);font-weight:700;line-height:1.25;margin-top:4px;
+  -webkit-text-stroke:var(--mk-sub-en-stroke) #000;paint-order:stroke fill;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+/* 重点词：颜色由 engine 逐帧插值（白 → #F4BD36），无底色块 */
+.mk-stage .mk-subs .hl{color:#fff}

@@ -1,9 +1,12 @@
 import argparse
+from contextlib import redirect_stdout
 import importlib.util
+import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 import numpy as np
 import soundfile as sf
@@ -40,8 +43,19 @@ class CutTests(unittest.TestCase):
         return project
 
     def cut(self, project):
-        th.cmd_cut(argparse.Namespace(project=project))
+        with patch.object(th, 'confirmed_head', return_value=[]):
+            th.cmd_cut(argparse.Namespace(project=project))
         return json.loads((project / 'work' / 'cuts.json').read_text())
+
+    def test_continuous_audio_has_no_fade_at_internal_boundary(self):
+        cuts = [{'clip': 'a', 'in': 0, 'out': 1},
+                {'clip': 'a', 'in': 1, 'out': 2},
+                {'clip': 'b', 'in': 2, 'out': 3}]
+        filters = th.build_render_filter_complex(cuts, ['a', 'b'])
+        self.assertNotIn('afade=t=out', filters[0])
+        self.assertNotIn('afade=t=in', filters[1])
+        self.assertIn('afade=t=out', filters[1])
+        self.assertIn('afade=t=in', filters[2])
 
     def test_last_complete_take_wins_even_with_an_asr_typo(self):
         project = self.make_project('这是一句完整的话。', [
@@ -111,6 +125,117 @@ class CutTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'takes'):
             self.cut(project)
         self.assertFalse((project / 'work' / 'cuts.json').exists())
+
+    def test_relaxed_and_strict_use_different_hook_and_body_thresholds(self):
+        draft = '第一句话。\n第二句话。'
+        recordings = [('第一句话', 1.0), ('第二句话', 1.64)]
+        self.assertEqual(len(self.cut(self.make_project(draft, recordings))), 1)
+        self.assertEqual(len(self.cut(self.make_project(draft, recordings, cut_mode='strict'))), 2)
+        with self.assertRaisesRegex(SystemExit, 'cut_mode'):
+            self.cut(self.make_project(draft, recordings, cut_mode='unknown'))
+
+        first = '请完整播放这段话直到观众能听清开场和对应的背景信息'
+        project = self.make_project(f'{first}。\n{draft}', [
+            (first[:10], 1), (first[10:], 6), ('第一句话', 8), ('第二句话', 8.64),
+        ], cut_mode='strict')
+        self.assertEqual(len(self.cut(project)), 2)
+
+    def test_hidden_words_keep_source_audio_and_forward_sentence_break(self):
+        recording = [('前面一句那个我们开始就是今天主题', 1)]
+        plain, = self.cut(self.make_project('前面一句。\n那个我们开始就是今天主题。', recording))
+        hidden, = self.cut(self.make_project('前面一句。\n{那个}我们开始{就是}今天主题。', recording))
+        self.assertEqual((hidden['in'], hidden['out']), (plain['in'], plain['out']))
+        self.assertEqual([r[:3] for r in hidden['chars']], plain['chars'])
+        self.assertEqual([s['text'] for s in th.build_subs([hidden])], ['前面一句', '我们开始今天主题'])
+
+    def test_subtitles_preserve_english_names_and_decimal_units(self):
+        text = '今天我们直接选择MiniMax M4先运行2.5小时把整段素材处理好'
+        cut, = self.cut(self.make_project(text, [(text, 1)]))
+        lines = [s['text'] for s in th.build_subs([cut])]
+        self.assertTrue(any('MiniMax M4' in line for line in lines), lines)
+        self.assertTrue(any('2.5小时' in line for line in lines), lines)
+        self.assertTrue(all(th.width(line) <= th.MAX_EM for line in lines), lines)
+
+    def test_head_cleanup_requires_independent_confirmation(self):
+        project = self.make_project('然后开始下一段。', [('啊', 1), ('然后开始下一段', 1.48)])
+        audio = th.Audio(project / 'work/a_原片.wav')
+        cut = {'clip': '原片', 'in': .96, 'out': 2.4, 'speech_in': 1, 'locked': False,
+               'chars': [[c, 1 + i * .10, i == 0] for i, c in enumerate('然后开始下一段')]}
+        with patch.object(th, 'confirmed_head', return_value=[]) as confirm:
+            th.repair_heads([cut], {'原片': audio})
+            confirm.assert_called_once()
+        self.assertEqual(cut['in'], .96)
+        with patch.object(th, 'confirmed_head', return_value=[(0, 1.48)]):
+            th.repair_heads([cut], {'原片': audio})
+        self.assertAlmostEqual(cut['in'], 1.38, places=2)
+        self.assertEqual(cut['chars'][0][1], 1.48)
+        self.assertIn('清理句首短声', cut['head_repair'])
+
+    def test_retake_verification_requires_sentence_end_in_same_audio(self):
+        project = self.make_project('然后开始下一段。', [('然后开始下一段', 1)])
+        audio = th.Audio(project / 'work/a_原片.wav')
+        cut = {'chars': [[c, None, i == 0] for i, c in enumerate('然后开始下一段')]}
+
+        def recognize(text, pause=0):
+            words = [{'word': ch, 'start': .08 + i * .10 + (pause if i >= 4 else 0),
+                      'end': .16 + i * .10 + (pause if i >= 4 else 0)} for i, ch in enumerate(text)]
+            return {'segments': [{'words': words}]}
+
+        with patch.dict('sys.modules', mlx_whisper=Mock()) as modules:
+            transcribe = modules['mlx_whisper'].transcribe
+            transcribe.side_effect = [recognize('然后开始'), recognize('然后开始下一段', .7),
+                                      recognize('然后开始下一段')]
+            self.assertEqual(th.confirmed_head(audio, cut, .95, 2.7, check_sentence=True), [])
+            self.assertEqual(th.confirmed_head(audio, cut, .95, 2.7, check_sentence=True), [])
+            self.assertEqual(len(th.confirmed_head(audio, cut, .95, 2.7, check_sentence=True)), 7)
+
+    def test_join_shortens_confirmed_head_before_trimming_only_quiet_tail(self):
+        seconds = np.arange(4 * th.SR) / th.SR
+        audio = np.zeros(len(seconds))
+        for start, end, level in ((.3, .99, .15), (.99, 1.31, .012), (1.92, 2.18, .015),
+                                  (2.33, 3.2, .15)):
+            band = (seconds >= start) & (seconds < end)
+            audio[band] = level * np.sin(2 * np.pi * 220 * seconds[band])
+        project = self.make_project('前句。后句。', [('前句后句', 1)])
+        wav = project / 'work/a_原片.wav'
+        sf.write(wav, audio, th.SR)
+        track = {'原片': th.Audio(wav)}
+        previous = {'clip': '原片', 'in': .25, 'out': 1.45, 'speech_in': .3, 'speech_out': .99,
+                    'locked': False, 'chars': [['尾', .85, False]]}
+        following = {'clip': '原片', 'in': 1.85, 'out': 3.3, 'speech_in': 1.95, 'speech_out': 3.2,
+                     'locked': False, 'chars': [['起', 1.95, True]]}
+        cuts = [previous, following]
+        th.settle_tails(project, cuts, track)
+        self.assertGreaterEqual(previous['tail_safe'], 1.31)
+        with patch.object(th, 'confirmed_head', return_value=[]) as confirm:
+            th.tighten_joins(project, cuts, {}, track)
+            confirm.assert_called_once()
+        self.assertEqual(following['in'], 1.85)
+        self.assertGreaterEqual(previous['out'], 1.31)
+        previous['out'] = 1.45
+        with patch.object(th, 'confirmed_head', return_value=[(0, 2.33)]):
+            th.tighten_joins(project, cuts, {}, track)
+        self.assertGreater(following['in'], 2.18)
+        self.assertEqual(following['chars'][0][1], 2.33)
+        self.assertGreaterEqual(previous['out'], 1.31)
+
+    def test_report_warns_on_peak_cut_without_rewriting_cuts(self):
+        project = self.make_project('第一句。第二句。', [('第一句', 1), ('第二句', 2)])
+        wav = project / 'work/a_原片.wav'
+        audio, sample_rate = sf.read(wav)
+        audio += .0005 * np.sin(2 * np.pi * 60 * np.arange(len(audio)) / sample_rate)
+        sf.write(wav, audio, sample_rate)
+        cuts = [
+            {'clip': '原片', 'in': .9, 'out': 1.25, 'chars': [['前', 1, True]]},
+            {'clip': '原片', 'in': 2.05, 'out': 2.5, 'chars': [['后', 2.1, True]]},
+        ]
+        path = project / 'work/cuts.json'
+        before = json.dumps(cuts)
+        path.write_text(before)
+        with redirect_stdout(io.StringIO()) as report:
+            th.cmd_report(argparse.Namespace(project=project))
+        self.assertIn('波峰硬切', report.getvalue())
+        self.assertEqual(path.read_text(), before)
 
 
 class LayoutTests(unittest.TestCase):

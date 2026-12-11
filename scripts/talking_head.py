@@ -5,7 +5,7 @@
   th transcribe <项目>            逐字时间转写
   th draft <项目>                 生成待审逐字稿（之后人工标删除线、改错字）
   th cut <项目>                   按审定逐字稿生成剪辑点 work/cuts.json
-  th report <项目>                列出接口空白和句中长停顿
+  th report <项目>                列出接口空白、句首修复和波峰刀口
   th check <项目>                 逐接口单独转写、扫头尾短声，列出需要听的地方
   th map <项目> 1:44 3:01 ...     审核版时间 → 原素材位置和附近的字
   th render <项目> <输出.mp4> [--subs] [--no-timecode]
@@ -27,13 +27,17 @@ MODEL = 'mlx-community/whisper-large-v3-turbo'
 
 # 剪辑节奏参数
 HEAD = 0.25                     # 找不到安静处时，入点最多往前留 0.25 秒
-JOIN_LIMIT = 0.45                # 接口空白超过这个秒数就收紧
-JOIN_TAIL, JOIN_HEAD = 0.10, 0.12  # 收紧后：前句说完留 0.1 秒，后句开口前留约 0.1 秒
-TAIL_SETTLE_MAX = 0.6           # 句尾余音：出点最多往后放这么多秒，直到余音收住（见 Audio.settle）
-TAIL_SETTLE_HOLD = 0.1           # 能量回到底噪并持续这么久，才算余音收住
+HOOK_SECONDS = 5.0
+CUT_MODES = {
+    'relaxed': dict(lead=0.10, hook_limit=0.30, join_limit=0.45, join_head=0.12, target=0.28),
+    'strict': dict(lead=0.06, hook_limit=0.22, join_limit=0.40, join_head=0.08, target=0.16),
+}
+TAIL_SETTLE_MAX = 0.6             # 找尾音收束点时，最多往后搜索 0.6 秒
+HEAD_REVIEW_WINDOW = 2.6
+HEAD_SHORT_MAX, HEAD_SHORT_GAP, HEAD_RETAKE_GAP = 0.45, 0.18, 0.60
 END_HOLD = 0.5                   # 全片最后一句收住后再留这么久，不戛然而止
 LAST_CHAR_KEEP = 0.30            # 句尾轻声字保护：出点至少在最后一个字开始后 0.3 秒
-VOICE_RMS, VOICE_FLAT = 0.05, 0.22  # 浊音判定：能量够且频谱不平坦（换气、咂嘴不算说话）
+VOICE_RMS, VOICE_FLAT = 0.05, 0.22  # 估计浊音区域，不能区分吸气、呼气和清辅音
 SPEECH_P95 = 0.17                # 分析前把音量统一到这个水平
 SILENCE_RMS, SILENCE_MIN = 0.012, 0.06  # 能量低于它、持续超过这个秒数算字间静音
 SNAP_IN, SNAP_OUT = 0.35, 0.35   # 切点到真实声音边界的最大吸附距离
@@ -44,6 +48,7 @@ LONG_GAP_BLIP = 0.35, 0.30       # 稍长的短声（说了半截的词），隔
 MAX_EM = 13                      # 一行最多字宽，汉字 1、英文数字 0.55
 FILLERS = {'啊', '呃', '哎', '嗯', '哦'}
 NO_LINE_START = '的了呢吧嘛呀'
+NO_LINE_END = '先也再把将向从对给'
 SUB_TOP = 1250                   # 字幕在 1080x1920 画面里的上沿位置（短视频安全区内）
 DEFAULT_SIZE = [1080, 1920]      # 画幅和字幕位置可在 edit.json 里用 size、sub_top 覆盖
 
@@ -81,6 +86,12 @@ def load_cfg(project):
 
 def save_cfg(project, cfg):
     (work(project) / 'edit.json').write_text(json.dumps(cfg, ensure_ascii=False, indent=1))
+
+def cut_parameters(cfg):
+    mode = (cfg or {}).get('cut_mode', 'relaxed')
+    if not isinstance(mode, str) or mode not in CUT_MODES:
+        sys.exit(f'不支持的 cut_mode：{mode}（可选：relaxed / strict）')
+    return CUT_MODES[mode]
 
 def run(args, **kw):
     subprocess.run([str(a) for a in args], check=True, **kw)
@@ -159,6 +170,7 @@ DRAFT_HEAD = """# {title} · 口播逐字稿（待审）
 
 - **普通文字**：保留的内容。
 - **~~删除线~~**：打算剪掉的内容。
+- **{{词}}**：保留原声，只从字幕隐藏括号内的词。
 - **想剪掉**：直接删掉那段文字。**想恢复**：去掉两边的 `~~`。
 - **字幕写错了**：直接改字，只影响字幕，不影响剪辑。
 - **调顺序**：把段落挪到想要的位置。
@@ -166,7 +178,7 @@ DRAFT_HEAD = """# {title} · 口播逐字稿（待审）
 
 每段上方引用行里的编号和时间供定位用，反馈时可直接报编号。
 
-句子中间删几个字（口误）会有小跳剪；想保留原声、只在字幕里去掉，在那句后面写"保留原声"。
+句子中间删几个字（口误）会有小跳剪；想保留原声、只在字幕里去掉，用单层花括号包住该词。
 
 ---
 """
@@ -183,7 +195,7 @@ def cmd_draft(a):
         parts.append(f"\n## 片段{k}（{c['id']}）\n")
         r = json.loads((work(a.project) / f"asr_{c['id']}.json").read_text())
         for idx, s in enumerate(r['segments'], 1):
-            text = re.sub(r'[，。,.!?！？、]+', ' ', s['text']).strip()
+            text = re.sub(r'[，。,!?！？、]+|(?<!\d)\.|\.(?!\d)', ' ', s['text']).strip()
             if text:
                 parts.append(f"\n> {k}.{idx} · {fmt(s['start'])}\n\n{text}\n")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -206,31 +218,19 @@ class Audio:
     def frame(self, t, dur=0.02):
         return self.x[max(int(t * SR), 0):int((t + dur) * SR)]
 
-    def rms(self, t):
-        s = self.x[max(int(t * SR) - 240, 0):int(t * SR) + 240]
-        return float(np.sqrt((s ** 2).mean() + 1e-12))
-
-    def quiet_near(self, lo, hi, target):
-        """[lo, hi] 里接近 target 的安静点"""
-        if hi - lo < 0.03:
-            return (lo + hi) / 2
-        ts = np.arange(lo, hi, 0.01); e = np.array([self.rms(t) for t in ts])
-        cand = ts[e <= e.min() * 1.6 + 1e-4]
-        return float(cand[np.argmin(abs(cand - target))])
-
-    def gaps(self, lo, hi, hop=0.02):
+    def gaps(self, lo, hi, hop=0.02, threshold=SILENCE_RMS):
         """[lo, hi] 里的静音段 [(起, 止)]"""
         res, start = [], None
         for t in np.arange(max(lo, 0), hi, hop):
             s = self.frame(t, hop)
-            quiet = len(s) > 0 and float(np.sqrt((s ** 2).mean())) < SILENCE_RMS
+            quiet = len(s) > 0 and float(np.sqrt((s ** 2).mean())) < threshold
             if quiet and start is None:
                 start = t
             elif not quiet and start is not None:
-                if t - start >= SILENCE_MIN:
+                if t - start >= SILENCE_MIN - 1e-8:
                     res.append((float(start), float(t)))
                 start = None
-        if start is not None and hi - start >= SILENCE_MIN:
+        if start is not None and hi - start >= SILENCE_MIN - 1e-8:
             res.append((float(start), float(hi)))
         return res
 
@@ -252,29 +252,6 @@ class Audio:
             return cur
         return min(cand, key=lambda v: abs(v - char_end))
 
-    def settle(self, t, hi):
-        """句尾余音收住的位置：从 t 往后走，能量回到底噪 2 倍以内并持续 TAIL_SETTLE_HOLD 秒；
-        最多走到 hi（下一个声音开口前）。声音变弱就切会吞掉字的尾音（"去解""想要的结果"实测）"""
-        thr = max(self.floor * 2, 1e-4); hold = 0.0; cur = t
-        while cur < hi:
-            s = self.frame(cur, 0.02)
-            q = len(s) > 0 and float(np.sqrt((s ** 2).mean())) < thr
-            hold = hold + 0.02 if q else 0.0
-            if hold >= TAIL_SETTLE_HOLD:
-                return cur - TAIL_SETTLE_HOLD + 0.02 + 0.03
-            cur += 0.02
-        return hi
-
-    def next_sound(self, t, limit):
-        """t 之后第一次明显出声（能量超过底噪 16 倍，约 24dB；换气、余音不算）的时间，找不到返回 limit"""
-        thr = max(self.floor * 16, 1e-3); cur = t
-        while cur < limit:
-            s = self.frame(cur, 0.02)
-            if len(s) and float(np.sqrt((s ** 2).mean())) > thr:
-                return cur
-            cur += 0.02
-        return limit
-
     def voiced(self, a, b, hop=0.02):
         ts = np.arange(a, b, hop); on = []
         for t in ts:
@@ -285,25 +262,33 @@ class Audio:
             flat = np.exp(np.log(sp).mean()) / sp.mean()
             on.append(np.sqrt((s ** 2).mean()) > VOICE_RMS and flat < VOICE_FLAT)
         on = np.array(on, dtype=bool)
-        on &= np.roll(on, 1) | np.roll(on, -1)   # 连续两帧才算，滤掉咔哒声
+        adjacent = on[:-1] & on[1:]
+        on[:] = False
+        on[:-1] |= adjacent
+        on[1:] |= adjacent   # 连续两帧才算，首尾两帧不能互相确认
         return ts, on
 
 
-def asr_chars(project, cid):
+def timed_chars(segments, offset=0):
     chars = []
-    r = json.loads((work(project) / f'asr_{cid}.json').read_text())
-    for s in r['segments']:
+    for s in segments:
         for w in s.get('words', []):
             cs = [c for c in w['word'] if c not in SKIP]
             d = (w['end'] - w['start']) / max(len(cs), 1)
-            chars += [(c, w['start'] + k * d, w['start'] + (k + 1) * d) for k, c in enumerate(cs)]
+            start = offset + w['start']
+            chars += [(c, start + k * d, start + (k + 1) * d) for k, c in enumerate(cs)]
     return chars
+
+
+def asr_chars(project, cid):
+    result = json.loads((work(project) / f'asr_{cid}.json').read_text())
+    return timed_chars(result['segments'])
 
 
 # ---------- cut ----------
 
 def parse_transcript(project, cfg):
-    """逐字稿 → 每个素材的 [(字, 保留?, 字幕断句?, 全文顺序, 句首?)]"""
+    """逐字稿 → 每个素材的 [(字, 保留?, 断句?, 顺序, 句首?, 藏字幕?, 字内分隔符)]"""
     ids = sorted((c['id'] for c in cfg['clips']), key=len, reverse=True)
     doc = {i: [] for i in ids}; src = None; order = 0
     body = (Path(project) / cfg['transcript']).read_text().split('---', 1)[-1]
@@ -316,20 +301,38 @@ def parse_transcript(project, cfg):
             hit = [i for i in ids if i in line]
             src = hit[0] if hit else src
             continue
-        line = re.sub(r'\[\?[^\]]*\]', '', line).strip()
-        line = re.sub(r'(保留原声)', '', line)
+        line = re.sub(r'^\s*\[\d{2,}:[0-5]\d\]\s*', '', line)
+        line = re.sub(r'\[(?:\?|已改)[^\]]*\]', '', line).strip()
+        line = line.replace('保留原声', '')
         if not line or src is None:
             continue
         brk = sentence_start = True
         for k, part in enumerate(re.split(r'~~', line)):
-            for j, c in enumerate(part):
+            hidden = set()
+            plain = []
+            cursor = 0
+            for mark in re.finditer(r'\{([^{}]+)\}', part):
+                plain.extend(part[cursor:mark.start()])
+                hidden.update(range(len(plain), len(plain) + len(mark[1])))
+                plain.extend(mark[1])
+                cursor = mark.end()
+            plain.extend(part[cursor:])
+            separator = ''
+            for j, c in enumerate(plain):
                 if c in SKIP:
-                    brk = True
-                    decimal = 0 < j < len(part) - 1 and part[j - 1].isdigit() and part[j + 1].isdigit()
-                    sentence_start |= c in SENTENCE_END or (c == '.' and not decimal)
+                    before = plain[j - 1] if j else ''
+                    after = plain[j + 1] if j + 1 < len(plain) else ''
+                    decimal = c == '.' and before.isdigit() and after.isdigit()
+                    word_space = c == ' ' and all(ch.isascii() and ch.isalnum() for ch in (before, after))
+                    if decimal or word_space:
+                        separator = c
+                    else:
+                        brk = True
+                        sentence_start |= c in SENTENCE_END or c == '.'
                     continue
-                doc[src].append((c, k % 2 == 0, brk, order, sentence_start))
+                doc[src].append((c, k % 2 == 0, brk, order, sentence_start, j in hidden, separator))
                 brk = sentence_start = False
+                separator = ''
                 order += 1
     return doc
 
@@ -380,7 +383,8 @@ def last_complete_match(sentence, source, lo, hi, blocked):
     return None
 
 
-def build_cuts(project, cfg):
+def build_cuts(project, cfg, audio_by_clip=None):
+    params = cut_parameters(cfg)
     doc = parse_transcript(project, cfg)
     locked = {
         (take['clip'], ''.join(ch for ch in take['text'] if ch not in SKIP)): take
@@ -388,12 +392,17 @@ def build_cuts(project, cfg):
     }
     if len(locked) != len(cfg.get('takes', [])):
         sys.exit('takes 里的素材和句子需要唯一')
-    cuts, pending = [], []
+    selected, pending = [], []
+    sources = {}
+    audio_by_clip = {} if audio_by_clip is None else audio_by_clip
     for cid, draft in doc.items():
         if not draft:
             continue
         words = asr_chars(project, cid)
-        audio = Audio(media_inputs(project) / f'a_{cid}.wav')
+        if cid not in audio_by_clip:
+            audio_by_clip[cid] = Audio(media_inputs(project) / f'a_{cid}.wav')
+        audio = audio_by_clip[cid]
+        sources[cid] = words
         duration = len(audio.x) / SR
         source = ''.join(word[0] for word in words)
         body = ''.join(row[0] for row in draft)
@@ -401,7 +410,6 @@ def build_cuts(project, cfg):
         blocked = {j for i, j in mapped.items() if not draft[i][1]}
         runs = sentence_runs(draft)
         anchors = [[mapped[i] for i in run if i in mapped] for run in runs]
-        selected = []
         last_end = 0
         next_start = len(words)
         previous_limits = []
@@ -453,39 +461,51 @@ def build_cuts(project, cfg):
                 positions = sorted(timing)
                 fitted = np.interp(range(len(run)), positions, [timing[i] for i in positions])
                 times = dict(enumerate(fitted.tolist()))
-            chars = [[draft[j][0], times.get(i),
-                      draft[j][2] or i == 0] for i, j in enumerate(run)]
+            chars = []
+            for i, j in enumerate(run):
+                ch, _, brk, _, _, hidden, separator = draft[j]
+                row = [ch, times.get(i), brk or i == 0]
+                if hidden or separator:
+                    row.append(hidden)
+                if separator:
+                    row.append(separator)
+                chars.append(row)
             selected.append(dict(order=draft[run[0]][3], draft_start=run[0], draft_end=run[-1],
                                  first=first, stop=stop, speech_in=start, speech_out=end,
-                                 locked=bool(take), chars=chars, clip=cid))
-
-        groups = []
-        for cur in selected:
-            prev = groups[-1] if groups else None
-            if (prev and not prev['locked'] and not cur['locked']
-                    and prev['draft_end'] + 1 == cur['draft_start']
-                    and prev['stop'] == cur['first']
-                    and (not cfg.get('tighten', True) or cur['speech_in'] - prev['speech_out'] < JOIN_LIMIT)):
-                prev.update(stop=cur['stop'], draft_end=cur['draft_end'], speech_out=cur['speech_out'])
-                prev['chars'].extend(cur['chars'])
-            else:
-                groups.append(cur)
-
-        for group in groups:
-            start, end = group['speech_in'], group['speech_out']
-            if not group['locked']:
-                first, stop = group['first'], group['stop']
-                prev_end = min(start, words[first - 1][2]) if first else 0
-                next_start = max(end, words[stop][1]) if stop < len(words) else duration
-                start = max(prev_end, min(start, audio.snap_in(max(prev_end, start - HEAD), start)))
-                end = min(next_start, max(end, audio.snap_out(end, end, words[stop - 1][1])))
-            cuts.append({**group, 'in': start, 'out': end})
+                                 locked=bool(take), chars=chars, clip=cid, head_chars=len(chars)))
     if pending:
         sys.exit('请复听以下句子，在 edit.json 的 takes 填写已核实的完整录音范围：\n' + '\n'.join(pending))
     if locked:
         cid, sentence = next(iter(locked))
         sys.exit(f'takes 找不到对应的保留句：{cid}「{sentence}」')
-    cuts.sort(key=lambda x: x['order'])
+    groups, elapsed = [], 0.0
+    for cur in sorted(selected, key=lambda x: x['order']):
+        prev = groups[-1] if groups else None
+        join_time = elapsed + (prev['speech_out'] - prev['speech_in'] if prev else 0)
+        limit = params['hook_limit'] if join_time < HOOK_SECONDS else params['join_limit']
+        if (prev and prev['clip'] == cur['clip'] and not prev['locked'] and not cur['locked']
+                and prev['draft_end'] + 1 == cur['draft_start'] and prev['stop'] == cur['first']
+                and (not cfg.get('tighten', True) or cur['speech_in'] - prev['speech_out'] < limit)):
+            prev.update(stop=cur['stop'], draft_end=cur['draft_end'], speech_out=cur['speech_out'])
+            prev['chars'].extend(cur['chars'])
+        else:
+            elapsed = join_time
+            groups.append(cur)
+
+    cuts = []
+    for group in groups:
+        cid = group['clip']
+        audio, words = audio_by_clip[cid], sources[cid]
+        start, end = group['speech_in'], group['speech_out']
+        tail_limit = len(audio.x) / SR
+        if not group['locked']:
+            first, stop = group['first'], group['stop']
+            prev_end = min(start, words[first - 1][2]) if first else 0
+            if stop < len(words):
+                tail_limit = max(end, words[stop][1])
+            start = max(prev_end, min(start, audio.snap_in(max(prev_end, start - HEAD), start)))
+            end = min(tail_limit, max(end, audio.snap_out(end, end, words[stop - 1][1])))
+        cuts.append({**group, 'in': start, 'out': end, 'tail_limit': tail_limit})
     for p, q in zip(cuts, cuts[1:]):
         if p['clip'] != q['clip'] or p['out'] <= q['in'] or p['in'] > q['in']:
             continue
@@ -513,7 +533,10 @@ def split_cut(cut, pieces):
             continue
         if mine:
             mine[0][2] = True
-        out.append({**cut, 'in': round(ps, 2), 'out': round(pe, 2), 'chars': mine})
+        piece = {**cut, 'in': round(ps, 2), 'out': round(pe, 2), 'chars': mine}
+        if ps != cut['in']:
+            piece.pop('head_repair', None)
+        out.append(piece)
     return out
 
 def voiced_span(au, a, b):
@@ -521,46 +544,165 @@ def voiced_span(au, a, b):
     i = np.where(on)[0]
     if not len(i):
         return a, b
-    return float(ts[i[0]]), float(ts[i[-1]] + 0.02)
+    return float(ts[i[0]]), min(b, float(ts[i[-1]] + 0.02))
 
-def tighten_joins(project, cuts):
-    aus = {}
-    for cid in {c['clip'] for c in cuts}:
-        aus[cid] = Audio(media_inputs(project) / f'a_{cid}.wav')
-    spans = [voiced_span(aus[c['clip']], c['in'], c['out']) for c in cuts]
-    for i in range(1, len(cuts)):
-        p, q = cuts[i - 1], cuts[i]
-        v0, v1 = spans[i - 1][1], spans[i][0]
-        if (p['out'] - v0) + (v1 - q['in']) < JOIN_LIMIT:
+def confirmed_head(audio, cut, start, end, *, check_sentence=False, prompt=None):
+    """用候选入点之后的原声独立验证正文开头，需要时也核对第一个整句。"""
+    try:
+        import mlx_whisper
+
+        sample = audio.frame(start, end - start).astype(np.float32)
+        result = mlx_whisper.transcribe(sample, path_or_hf_repo=MODEL, language='zh',
+                                       temperature=0, word_timestamps=True,
+                                       condition_on_previous_text=False, initial_prompt=prompt)
+    except (ImportError, OSError, RuntimeError) as error:
+        print(f'句首短窗转写不可用，保留原入点：{error}', file=sys.stderr)
+        return []
+
+    count = cut.get('head_chars', len(cut['chars']))
+    want = ''.join(ch[0] for ch in cut['chars'][:count if check_sentence else min(count, 12)]).lower()
+    heard = timed_chars(result['segments'], start)
+    if not want or not heard or heard[0][1] > start + 0.45:
+        return []
+    got = ''.join(ch.lower() for ch, _, _ in heard)
+    if got[:min(4, len(want))] != want[:4]:
+        return []
+    matched = alignment(want, got[:len(want) + 2])
+    if len(matched) < len(want) - (max(1, len(want) // 8) if len(want) >= 8 else 0):
+        return []
+    if check_sentence:
+        # 跨录次时要求整句连续出现，避免接受前后拼接出的同一句。
+        if not got.startswith(want):
+            return []
+        first_sentence = heard[:len(want)]
+        if any(b[1] - a[2] >= HEAD_RETAKE_GAP for a, b in zip(first_sentence, first_sentence[1:])):
+            return []
+        return [(i, heard[i][1]) for i in range(len(want))]
+    return [(i, heard[j][1]) for i, j in matched.items()]
+
+
+def update_head_times(cut, matched, before):
+    for index, time in matched:
+        old = cut['chars'][index][1]
+        if old is None or old < before:
+            cut['chars'][index][1] = time
+
+
+def repair_heads(cuts, audio_by_clip, prompt=None):
+    """仅在独立转写确认后，跨过孤立短声或疑似重录断层。"""
+    for i, cut in enumerate(cuts):
+        if cut['locked'] or (i and is_contiguous(cuts[i - 1], cut)):
             continue
-        times = [ch[1] for ch in p['chars'] if ch[1] is not None]
-        keep = max(times) + LAST_CHAR_KEEP if times else v0
-        if not p['locked']:
-            p['out'] = min(p['out'], max(p['speech_out'], v0 + JOIN_TAIL, keep))
-        right = min(q['speech_in'], v1 - 0.06)
-        left = max(q['in'], v1 - JOIN_HEAD - 0.08)
-        if not q['locked'] and left < right:
-            q['in'] = aus[q['clip']].quiet_near(left, right, right)
+        start = cut['in']
+        audio = audio_by_clip[cut['clip']]
+        horizon = min(cut['out'], start + HEAD_REVIEW_WINDOW)
+        gaps = audio.gaps(start, horizon, hop=0.01)
+        early = [ch[1] for ch in cut['chars'][:5] if ch[1] is not None]
+        if not early:
+            continue
+        for j in range(len(gaps) - 1, -1, -1):
+            left, right = gaps[j]
+            burst = left - (gaps[j - 1][1] if j else start)
+            gap = right - left
+            if right >= horizon - 0.02 or burst < 0.04 or left > early[-1] + 0.12:
+                continue
+            retake = gap >= HEAD_RETAKE_GAP and cut['speech_in'] < left
+            short = gap >= HEAD_SHORT_GAP and burst <= HEAD_SHORT_MAX
+            if not (retake or short):
+                continue
+            candidate = round(right - 0.10, 2)
+            if candidate <= start:
+                continue
+            end = min(cut['out'], right + (12.0 if retake else 3.5))
+            matched = confirmed_head(audio, cut, candidate, end, check_sentence=retake, prompt=prompt)
+            if not matched:
+                continue
+            update_head_times(cut, matched, end if retake else right)
+            cut['in'] = cut['speech_in'] = candidate
+            label = '重定界断层' if retake else '清理句首短声'
+            cut['head_repair'] = f'{label} {start:.2f} → {candidate:.2f}s（静音 {gap:.2f}s，独立转写确认）'
+            break
     return cuts
 
-def settle_tails(project, cuts):
-    """确认过的整句范围保持原样，其余边界保护余音与全片结尾。"""
-    aus = {cid: Audio(media_inputs(project) / f'a_{cid}.wav') for cid in {c['clip'] for c in cuts}}
-    for i, c in enumerate(cuts):
-        if c['locked']:
+
+def tighten_joins(project, cuts, cfg=None, audio_by_clip=None):
+    if not cuts or not (cfg or {}).get('tighten', True):
+        return cuts
+    params = cut_parameters(cfg)
+    audio_by_clip = audio_by_clip if audio_by_clip is not None else {
+        cid: Audio(media_inputs(project) / f'a_{cid}.wav') for cid in {c['clip'] for c in cuts}}
+    spans = [voiced_span(audio_by_clip[c['clip']], c['in'], c['out']) for c in cuts]
+    elapsed = 0.0
+    for i, following in enumerate(cuts):
+        previous = cuts[i - 1] if i else None
+        if previous:
+            elapsed += previous['out'] - previous['in']
+            if is_contiguous(previous, following):
+                continue
+        if previous is None:
+            limit = head = params['lead']
+        elif elapsed < HOOK_SECONDS:
+            limit, head = params['hook_limit'], 0.08
+        else:
+            limit, head = params['join_limit'], params['join_head']
+        onset = spans[i][0]
+        tail = max(0, previous['out'] - spans[i - 1][1]) if previous else 0
+        if tail + onset - following['in'] < limit:
             continue
-        nxt = cuts[i + 1] if i + 1 < len(cuts) else None
-        au = aus[c['clip']]
-        end = len(au.x) / SR
-        hi = min(c['out'] + TAIL_SETTLE_MAX, end)
-        hi = min(hi, au.next_sound(c['out'] + 0.02, hi) - 0.06)
-        if nxt and nxt['clip'] == c['clip'] and nxt['in'] > c['out']:
-            hi = min(hi, nxt['in'])
-        if hi > c['out']:
-            c['out'] = round(max(c['out'], au.settle(c['out'], hi)), 2)
-        if nxt is None:
-            c['out'] = round(min(c['out'] + END_HOLD, end), 2)
+        if not following['locked'] and not following.get('head_repair'):
+            audio = audio_by_clip[following['clip']]
+            target = onset - head
+            gaps = audio.gaps(max(following['in'], onset - 0.42), onset, hop=0.01)
+            for left, right in reversed(gaps):
+                candidate = round(min(target, right - 0.04), 2)
+                if candidate < max(left + 0.02, following['in'] + 0.02):
+                    continue
+                # 低能量只说明这里适合做候选。跨过 ASR 起音前须再听到原句。
+                if candidate > following['speech_in']:
+                    end = min(following['out'], onset + 3.5)
+                    matched = confirmed_head(audio, following, candidate, end,
+                                             prompt=(cfg or {}).get('prompt'))
+                    if not matched:
+                        break
+                    update_head_times(following, matched, candidate)
+                following['in'] = candidate
+                break
+        if previous and 'tail_safe' in previous and tail + onset - following['in'] > params['target']:
+            safe = previous['tail_safe']
+            elapsed -= previous['out'] - safe
+            previous['out'] = safe
     return cuts
+
+
+def settle_tails(project, cuts, audio_by_clip=None):
+    """保留尾音和相连的气声，只允许接口收掉已确认的静音。"""
+    audio_by_clip = audio_by_clip if audio_by_clip is not None else {
+        cid: Audio(media_inputs(project) / f'a_{cid}.wav') for cid in {c['clip'] for c in cuts}}
+    for i, cut in enumerate(cuts):
+        following = cuts[i + 1] if i + 1 < len(cuts) else None
+        if cut['locked'] or (following and is_contiguous(cut, following)):
+            continue
+        audio = audio_by_clip[cut['clip']]
+        limit = min(cut['out'] + TAIL_SETTLE_MAX, cut.get('tail_limit', len(audio.x) / SR))
+        if following and following['clip'] == cut['clip'] and cut['out'] <= following['in']:
+            limit = min(limit, following['in'])
+        threshold = min(SILENCE_RMS, max(0.001, audio.floor * 3))
+        # 第一处连续 60ms 的低能量区之后可能有新声，不能跨过去另找安静点。
+        gap = next(iter(audio.gaps(cut['speech_out'], limit, hop=0.01, threshold=threshold)), None)
+        if gap is None:
+            continue
+        left, right = gap
+        last = max((ch[1] for ch in cut['chars'] if ch[1] is not None), default=cut['speech_out'])
+        safe = math.ceil(max(left + 0.02, last + LAST_CHAR_KEEP) * 100 - 1e-7) / 100
+        if safe > right - 0.02:
+            continue
+        if cut['out'] <= right:
+            cut['tail_safe'] = safe
+        cut['out'] = max(cut['out'], safe)
+        if following is None:
+            cut['out'] = max(cut['out'], min(safe + END_HOLD, right))
+    return cuts
+
 
 def apply_excludes(cfg, cuts):
     """edit.json 里 exclude: [[素材, 起, 止], ...] —— 审核时点名要剪掉的咳嗽、咂嘴、多余的字"""
@@ -603,19 +745,25 @@ def apply_adjusts(cfg, cuts):
 
 def cmd_cut(a):
     cfg = load_cfg(a.project)
-    cuts = build_cuts(a.project, cfg)
-    cuts = settle_tails(a.project, cuts)
-    cuts = tighten_joins(a.project, cuts)
+    audio = {}
+    cuts = build_cuts(a.project, cfg, audio)
+    if cfg.get('tighten', True):
+        repair_heads(cuts, audio, cfg.get('prompt'))
+    cuts = settle_tails(a.project, cuts, audio)
+    cuts = tighten_joins(a.project, cuts, cfg, audio)
     cuts = apply_excludes(cfg, cuts)
     cuts = apply_adjusts(cfg, cuts)
     for c in cuts:
         c['in'], c['out'] = round(c['in'], 2), round(c['out'], 2)
-        for key in ('order', 'first', 'stop', 'draft_start', 'draft_end', 'speech_in', 'speech_out', 'locked'):
-            c.pop(key)
+        for key in ('order', 'first', 'stop', 'draft_start', 'draft_end', 'speech_in', 'speech_out',
+                    'locked', 'head_chars', 'tail_limit', 'tail_safe'):
+            c.pop(key, None)
     (work(a.project) / 'cuts.json').write_text(json.dumps(cuts, ensure_ascii=False))
     t = 0
     for c in cuts:
         print(f"{fmt(t):>7}  {c['clip']} {c['in']:7.2f}-{c['out']:7.2f}  {''.join(x[0] for x in c['chars'])[:24]}")
+        if c.get('head_repair'):
+            print(f"         ↳ {c['head_repair']}")
         t += c['out'] - c['in']
     print(f'共 {len(cuts)} 段，{fmt(t)}')
 
@@ -628,20 +776,59 @@ def timeline(cuts):
         rows.append((t, c)); t += c['out'] - c['in']
     return rows, t
 
+PEAK_CUT_DB = 20.0
+
+def _clip_rms_db(au, win=160):
+    """整片 10ms 窗 RMS dB 包络与整片底噪 p10（dB）。"""
+    n = len(au.x) // win
+    if n == 0:
+        return np.array([-80.0]), -80.0
+    rms = np.sqrt(np.mean(au.x[:n * win].reshape(n, win) ** 2, axis=1))
+    db = 20.0 * np.log10(np.maximum(rms, 1e-6))
+    audible = db[db > -90.0]
+    floor = float(np.percentile(audible, 10)) if len(audible) else -65.0
+    return db, floor
+
+def check_peak_cut(db_p, fl_p, out_t, db_c, fl_c, in_t, threshold=PEAK_CUT_DB):
+    """检查非无缝刀口出/入点 ±10ms 局部峰值相对整片底噪 p10 是否超阈值（只报告，不自动改切点）。"""
+    ip = int(np.clip(round(out_t * 100), 0, len(db_p) - 1))
+    ic = int(np.clip(round(in_t * 100), 0, len(db_c) - 1))
+    ep = float(np.max(db_p[max(0, ip - 1):ip + 2])) - fl_p
+    ec = float(np.max(db_c[max(0, ic - 1):ic + 2])) - fl_c
+    return ep, ec, (ep >= threshold or ec >= threshold)
+
 def cmd_report(a):
     cuts = json.loads((work(a.project) / 'cuts.json').read_text())
-    aus = {}
+    config = work(a.project) / 'edit.json'
+    params = cut_parameters(json.loads(config.read_text()) if config.is_file() else None)
+    aus = {cid: Audio(media_inputs(a.project) / f'a_{cid}.wav') for cid in {c['clip'] for c in cuts}}
+    env_cache = {cid: _clip_rms_db(au) for cid, au in aus.items()}
     rows, _ = timeline(cuts)
-    spans = []
-    for t, c in rows:
-        au = aus.setdefault(c['clip'], Audio(media_inputs(a.project) / f"a_{c['clip']}.wav"))
-        spans.append(voiced_span(au, c['in'], c['out']))
+    spans = [voiced_span(aus[c['clip']], c['in'], c['out']) for _, c in rows]
     text = lambda c: ''.join(x[0] for x in c['chars'])
-    print('== 接口空白（前句尾 + 后句头）')
+    for t, c in rows:
+        if c.get('head_repair'):
+            print(f"{fmt(t):>7}  {c['clip']} {c['head_repair']}")
+    print(f'== 接口空白与波峰刀口（p10 + {PEAK_CUT_DB:.0f}dB）')
     for i in range(1, len(rows)):
         t, c = rows[i]; p = rows[i - 1][1]
+        contiguous = is_contiguous(p, c)
         g = (p['out'] - spans[i - 1][1]) + (spans[i][0] - c['in'])
-        flag = '  ← 偏长' if g >= JOIN_LIMIT else ('  ← 偏紧待听（核对尾音和换气，不自动加停顿）' if g < 0.1 else '')
+        flags = []
+        if contiguous:
+            flags.append('无缝连续（渲染已跳过 afade）')
+        else:
+            limit = params['hook_limit'] if t < HOOK_SECONDS else params['join_limit']
+            if g >= limit:
+                flags.append('偏长')
+            elif g < 0.1:
+                flags.append('偏紧待听（核对尾音和换气，不自动加停顿）')
+            db_p, fl_p = env_cache[p['clip']]
+            db_c, fl_c = env_cache[c['clip']]
+            ep, ec, warned = check_peak_cut(db_p, fl_p, p['out'], db_c, fl_c, c['in'])
+            if warned:
+                flags.append(f'⚠ 波峰硬切(出+{ep:.1f}dB / 入+{ec:.1f}dB，请复听完整句子并检查切点或改用{{词}})')
+        flag = ('  ← ' + '；'.join(flags)) if flags else ''
         print(f'{fmt(t):>7}  {g:.2f}s  「…{text(p)[-6:]}」→「{text(c)[:6]}…」{flag}')
 
 def scan_cut(au, c, thr=0.03, hop=0.02):
@@ -745,17 +932,49 @@ def cmd_map(a):
 def width(s):
     return sum(0.55 if ch.isascii() else 1 for ch in s)
 
-def subtitle_lines(chars, default_t):
-    """逐字 → [(文字, 原素材起始时间)]：去语气词，单行不超过 MAX_EM，长句按词拆"""
+def smart_tokens(text):
+    """分词时优先保留连续英文词组与常见的数字量词。"""
     import jieba
     jieba.setLogLevel(60)
+    pattern = (
+        r'[A-Za-z][A-Za-z0-9._-]*(?: +[A-Za-z0-9._-]+)*'
+        r'|\d+(?:\.\d+)?(?:小时|分钟|秒|点|个|倍|档|版|次|万|千|元|天|月|年|号|%|％)?'
+    )
+    pos = 0
+    for match in re.finditer(pattern, text):
+        yield from jieba.lcut(text[pos:match.start()])
+        token = match[0]
+        if width(token) <= MAX_EM:
+            yield token
+        else:
+            for part in re.findall(r' +|[^ ]+', token):
+                limit = int(MAX_EM / 0.55)
+                for i in range(0, len(part), limit):
+                    yield part[i:i + limit]
+        pos = match.end()
+    yield from jieba.lcut(text[pos:])
+
+
+def subtitle_lines(chars, default_t):
+    """逐字 → [(文字, 原素材起始时间)]，兼容旧的三列逐字记录。"""
     phrases, cur = [], []
-    for c, t, brk in chars:
+    pending_brk = False
+    for row in chars:
+        c, t, brk = row[:3]
+        if len(row) > 3 and row[3]:
+            pending_brk |= brk
+            continue
+        if pending_brk and cur:
+            phrases.append(cur)
+            cur = []
+        pending_brk = False
         if brk and cur:
-            if t is None and c.isascii():   # 稿子里补写、原声没有时间的英文词，接在前一句后面
+            if t is None and c.isascii():
                 cur.append((' ', None))
             else:
                 phrases.append(cur); cur = []
+        elif len(row) > 4 and cur and cur[-1][0].isascii():
+            cur.append((row[4], None))
         cur.append((c, t))
     if cur:
         phrases.append(cur)
@@ -772,17 +991,22 @@ def subtitle_lines(chars, default_t):
         text = ''.join(c for c, _ in p)
         n = math.ceil(width(text) / MAX_EM); target = width(text) / n
         pieces, cur, pos = [], [], 0
-        for word in jieba.lcut(text):
+        for word in smart_tokens(text):
             seg = p[pos:pos + len(word)]; pos += len(word)
             w_cur, w_new = width(''.join(c for c, _ in cur)), width(''.join(c for c, _ in cur + seg))
             if cur and (w_new > MAX_EM or (len(pieces) < n - 1 and w_new - target > target - w_cur)):
-                pieces.append(cur); cur = []
+                pieces.append(cur)
+                cur = []
             cur += seg
         if cur:
             pieces.append(cur)
         for k in range(1, len(pieces)):
             while pieces[k] and pieces[k][0][0] in NO_LINE_START and width(''.join(c for c, _ in pieces[k - 1])) + 1 <= MAX_EM:
                 pieces[k - 1].append(pieces[k].pop(0))
+        for k in range(len(pieces) - 1):
+            while (len(pieces[k]) > 1 and pieces[k][-1][0] in NO_LINE_END
+                   and width(''.join(c for c, _ in pieces[k + 1])) + 1 <= MAX_EM):
+                pieces[k + 1].insert(0, pieces[k].pop())
         return [x for x in pieces if x]
 
     lines = []
@@ -791,8 +1015,11 @@ def subtitle_lines(chars, default_t):
         text = ''.join(char for char, _ in phrase)
         pieces = split_long(phrase) if width(text) > MAX_EM else [phrase]
         for piece in pieces:
+            line = ''.join(char for char, _ in piece).strip()
+            if not line:
+                continue
             last_start = next((time for _, time in piece if time is not None), last_start)
-            lines.append((''.join(char for char, _ in piece), last_start))
+            lines.append((line, last_start))
     return lines
 
 
@@ -825,6 +1052,27 @@ def write_ass(subs, path, size=DEFAULT_SIZE, sub_top=SUB_TOP, font_size=58):
 
 # ---------- render / verify ----------
 
+def is_contiguous(prev, cur):
+    return prev['clip'] == cur['clip'] and abs(cur['in'] - prev['out']) < 0.005
+
+
+def build_render_filter_complex(cuts, ids):
+    """构建 render 的音视频拼接滤镜图：同源无缝连续段跳过对应侧 20ms afade，避免 40ms 音量凹陷。"""
+    fc = []
+    for i, c in enumerate(cuts):
+        s = ids.index(c['clip']); d = c['out'] - c['in']
+        prev_cont = i > 0 and is_contiguous(cuts[i - 1], c)
+        next_cont = i + 1 < len(cuts) and is_contiguous(c, cuts[i + 1])
+        af = [f"atrim={c['in']}:{c['out']}", "asetpts=PTS-STARTPTS"]
+        if not prev_cont:
+            af.append("afade=t=in:d=0.02")
+        if not next_cont:
+            af.append(f"afade=t=out:st={max(0.0, d - 0.02):.3f}:d=0.02")
+        fc.append(f"[{s}:v]trim={c['in']}:{c['out']},setpts=PTS-STARTPTS[v{i}];"
+                  f"[{s}:a]{','.join(af)}[a{i}];")
+    fc.append(''.join(f'[v{i}][a{i}]' for i in range(len(cuts))) + f'concat=n={len(cuts)}:v=1:a=1[vc][a];')
+    return fc
+
 def cmd_render(a):
     w = work(a.project); cfg = load_cfg(a.project)
     cuts = json.loads((w / 'cuts.json').read_text())
@@ -834,12 +1082,7 @@ def cmd_render(a):
     inputs = []
     for cid in ids:
         inputs += ['-i', (media_inputs(a.project) / f'graded_{cid}.mp4').resolve()]
-    fc = []
-    for i, c in enumerate(cuts):
-        s = ids.index(c['clip']); d = c['out'] - c['in']
-        fc.append(f"[{s}:v]trim={c['in']}:{c['out']},setpts=PTS-STARTPTS[v{i}];"
-                  f"[{s}:a]atrim={c['in']}:{c['out']},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st={d - 0.02:.3f}:d=0.02[a{i}];")
-    fc.append(''.join(f'[v{i}][a{i}]' for i in range(len(cuts))) + f'concat=n={len(cuts)}:v=1:a=1[vc][a];')
+    fc = build_render_filter_complex(cuts, ids)
     chain = '[vc]'
     if a.subs:
         subs = build_subs(cuts)
