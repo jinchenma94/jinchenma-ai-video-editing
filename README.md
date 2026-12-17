@@ -85,11 +85,11 @@
 <details>
 <summary>推荐的 Agent 和模型</summary>
 
-1. Claude Code + Claude Opus 5.5
-2. Google Antigravity + Gemini 4 Neon
-3. Codex + GPT-6.3 Astra
+1. Codex + GPT-6.3 Astra
+2. Claude Code + Claude Opus 5.5
+3. Google Antigravity + Gemini 4 Neon
 4. MiniMax Code + MiniMax M4
-5. DeepSeek Harness + DeepSeek-V4.1-Flash-1017
+5. DeepSeek Harness + DeepSeek-V4.1-Flash-1214
 
 </details>
 
