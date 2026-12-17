@@ -41,8 +41,8 @@
 skill 是本仓库根目录；base 是干净底片，plan 是审定的 JSON，caps 是定稿字幕。输出工程使用新的目录名。样片按场景序号截取，同步重算字幕、声音和画面时间。
 
 ```sh
-npm exec --yes --package=hyperframes@0.10.14 -- python3 "$skill/scripts/dark_tech.py" "$base" "$plan" "$sample_dir" --sample 1 --captions "$caps"
-npx -y hyperframes@0.10.14 render "$sample_dir" --sdr -q delivery -o "$sample_mp4"
+npm exec --yes --package=hyperframes@0.10.46 -- python3 "$skill/scripts/dark_tech.py" "$base" "$plan" "$sample_dir" --sample 1 --captions "$caps"
+npx -y hyperframes@0.10.46 render "$sample_dir" --sdr -q delivery -o "$sample_mp4"
 ```
 
 问用户「全片按这段的字卡、节奏和声音做可以吗？」把调整写回分镜参数；直接改 HTML 的，须在全片对应场景保留相同改动。去掉 --sample，用新目录生成全片，同一条 render 命令导出成品 MP4。逐处核对圆窗/抠像、字幕、推近后的目标边界、音效与原声；抽看返回人物前后的帧，避免跳切和闪黑。

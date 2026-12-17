@@ -57,7 +57,7 @@ async function browserPath() {
     join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe')]) {
     try { await access(name, constants.X_OK); return name; } catch { /* 下一个默认路径 */ }
   }
-  const result = spawnSync('npx', ['-y', 'hyperframes@0.10.14', 'browser', 'path'], { encoding: 'utf8' });
+  const result = spawnSync('npx', ['-y', 'hyperframes@0.10.46', 'browser', 'path'], { encoding: 'utf8' });
   const path = result.stdout?.trim();
   if (path) {
     try { await access(path, constants.X_OK); return path; } catch { /* 提示指定路径 */ }

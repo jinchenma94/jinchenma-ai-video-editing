@@ -23,7 +23,7 @@ def main():
     cfg = json.loads((project / 'hyperframes.json').read_text())
     with tempfile.TemporaryDirectory(dir=args.output.parent) as work:
         video = Path(work) / 'render.mp4'
-        subprocess.run(['npx', '-y', 'hyperframes@0.10.14', 'render', str(project),
+        subprocess.run(['npx', '-y', 'hyperframes@0.10.46', 'render', str(project),
                         '--sdr', '-q', 'delivery', '-w', '4', '--no-best-effort',
                         '-o', str(video.resolve())], check=True,
                        env={**os.environ, 'HYPERFRAMES_NO_TELEMETRY': '1'})

@@ -4,7 +4,7 @@ HyperFrames 按时间轴逐帧截图，并会把长片拆成多个进程并行�
 
 ## 版本与参数
 
-- CLI 固定版本 `hyperframes@0.10.14`，设 `HYPERFRAMES_NO_TELEMETRY=1`，本地渲染。
+- CLI 固定版本 `hyperframes@0.10.46`，设 `HYPERFRAMES_NO_TELEMETRY=1`，本地渲染。
 - **必须加 `--sdr`**：`render --sdr -q delivery`。素材里只要有 HLG 标记（iPhone、DJI 素材和它们的代理），渲染器就会切到 HDR 合成，视频层会盖住贴图和照片，预览里看不出来。日志出现 "HDR auto-promotion" 就是出问题了。
 - 所有视频素材用 `-g 30` 重新编码（每秒一个关键帧），否则逐帧 seek 会卡住。HLG 素材先转 SDR（`zscale` + `tonemap=hable`），竖拍 MOV 带旋转标记，转码后核对方向和宽高。
 - 动画全部写成时间轴上的确定动画（`fromTo`、`tl.set`），漂浮、呼吸用固定相位的 `yoyo` tween。不用随机实时动画、`requestAnimationFrame` 或依赖当前时间的代码。
