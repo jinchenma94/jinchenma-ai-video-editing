@@ -87,7 +87,7 @@
 
 1. Claude Code + Claude Opus 5.5
 2. Google Antigravity + Gemini 4 Neon
-3. Codex + GPT-6.2 Astra
+3. Codex + GPT-6.3 Astra
 4. MiniMax Code + MiniMax M4
 5. DeepSeek Harness + DeepSeek-V4.1-Flash-1017
 
