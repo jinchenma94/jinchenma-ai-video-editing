@@ -117,7 +117,7 @@ export function createStage(host, o = {}) {
     backdrop: q('#backdrop'), shotEl: q('#shot'), personEl: q('#person'), pipRing: q('#pip-ring'),
     pipCfg: Object.assign({ face: [905, 470], r: 250, d: 220 }, o.pip),
     _videos: videos, _shotVid: shotVid, _personVid: personVid, _mediaLive: false,
-    production: !!o.production, hasMatte: !!assets.person, marks: [], shotCenter: o.shotCenter || [960, 540],
+    production: !!o.production, timeOffset: o.timeOffset || 0, hasMatte: !!assets.person, marks: [], shotCenter: o.shotCenter || [960, 540],
     personGeometry,
     duration: o.duration || 10, tilt: true, t: 0,
     tl: gsap.timeline({ paused: true }),
@@ -400,7 +400,7 @@ function renderFrame(stage, t) {
   el.querySelector('#camera-rig').style.transform =
     `translate3d(960px,540px,0) rotateX(${cam.rx * k}deg) rotateY(${cam.ry * k}deg) rotateZ(${cam.rz * k}deg) scale(${cam.cs}) translate3d(${-cam.cx}px,${-cam.cy}px,0)`;
   // 水印：沿行方向匀速缓移（按一组「金尘马 + JinchenMa」周期取模 → 无缝无限循环）+ 0.3× 镜头视差
-  renderWatermark(stage, t);
+  renderWatermark(stage, t + stage.timeOffset);
   // 实拍与人物
   const P = stage.P, z = stage.shotZ.z;
   stage.shotEl.style.opacity = P.shot;

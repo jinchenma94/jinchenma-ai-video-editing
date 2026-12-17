@@ -58,8 +58,9 @@ def make_project(args, temp):
                     or abs(float(audio.get('duration', mix['format']['duration'])) - duration) > 0.1):
                 raise ValueError('--mix 需要与本段等长的 AAC 音轨')
 
-        if (video.get('width'), video.get('height')) != (1920, 1080):
-            raise ValueError('本模板需要 1920×1080 横屏底片')
+        size = (video.get('width'), video.get('height'))
+        if size not in ((1920, 1080), (3840, 2160)):
+            raise ValueError('本模板需要 1920×1080 或 3840×2160 横屏底片')
         if not args.mix and not original_audio:
             raise ValueError('请提供带 AAC 原声的底片，或传入 --mix')
         if abs(float(video.get('duration', info['format']['duration'])) - duration) > 0.1:
@@ -69,11 +70,11 @@ def make_project(args, temp):
             foreground = next((s for s in matte['streams'] if s['codec_type'] == 'video'), {})
             if (person.suffix.lower() != '.webm' or foreground.get('codec_name') not in ('vp8', 'vp9')
                     or foreground.get('tags', {}).get('alpha_mode') != '1'
-                    or (foreground.get('width'), foreground.get('height')) != (1920, 1080)
+                    or (foreground.get('width'), foreground.get('height')) != size
                     or abs(float(matte['format']['duration']) - duration) > 0.1):
                 raise ValueError('--matte 须为与本段底片同尺寸、等长且带 Alpha 的 VP8/VP9 WebM')
         pip = detect_pip_face(shot) if args.auto_face else {}
-        options = {'hyperframes': True, 'production': True, 'duration': duration,
+        options = {'hyperframes': True, 'production': True, 'duration': duration, 'timeOffset': args.start,
                    'watermark': False, 'pip': pip, 'shotCenter': pip.get('face', [960, 540]),
                    'assets': {'shot': './assets/aroll.mp4', 'person': './assets/person.webm' if person else None,
                               'personPoster': None, 'shotPoster': None}}

@@ -1,0 +1,9 @@
+{
+  "background": "frame.jpg",
+  "gradient": false,
+  "title_lines": [{"text": "像改文档一样", "color": "#FFFFFF"}, {"text": "剪口播", "color": "#F4BD36"}],
+  "ratios": {
+    "34": {"font_sizes": [142, 174], "bottom": 146},
+    "43": {"font_sizes": [95, 128], "top": 195, "left": 60}
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "theme": {"accent": "#F4BD36", "y": 100},
+  "cards": [
+    {"kind": "hook", "start": 0, "end": 5, "title": "像改文档一样*剪口播*"},
+    {"start": 6, "end": 11, "title": "先听*两句话*之间的停顿", "subtitle": "留一点换气，语气更自然"}
+  ]
+}

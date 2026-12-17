@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>口播露脸封面</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}html,body{background:#000;font-family:CoverFont,"PingFang SC",sans-serif;font-weight:900}
+.card{position:relative;overflow:hidden;background:#111}.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shade,.dim{position:absolute;inset:0}.shade{background:linear-gradient(to bottom,transparent 0%,transparent 47%,#00000014 60%,#00000073 74%,#000 94%,#000 100%)}
+.title{position:absolute;left:0;width:100%;display:flex;flex-direction:column;align-items:center;white-space:nowrap;z-index:3}
+.row{display:block;width:max-content;line-height:var(--lh);letter-spacing:2px;-webkit-text-stroke:var(--stroke-width,2px) var(--stroke-color,#000b);paint-order:stroke fill;text-shadow:var(--text-shadow,0 3px 3px #000e,0 7px 18px #000c)}
+.sticker{position:absolute;z-index:2;object-fit:contain;filter:drop-shadow(0 5px 7px #0004)}
+</style></head><body><main id="root"></main><script>
+// render_cover.py embeds local configuration; URL arguments keep legacy render usable.
+const embedded = /*COVER_CONFIG*/ null;
+const q=new URLSearchParams(location.search),r=q.get('r')||'34';
+const legacyLines=(q.get('t')||'口播标题|*核心问题？').split('|').map(t=>({text:t.replace(/^[*~]+/,''),color:t.startsWith('*')?'#FFE100':'#FFFFFF',small:t.startsWith('~')}));
+const cfg=embedded||{background:r==='34'?'bg34.jpg':'bg43.png',font:q.get('ff'),title_lines:legacyLines,gradient:true,ratios:{}};
+const d=r==='34'?{size:[1080,1440],font_size:158,bottom:90,line_height:1.11,gap:8}:{size:[1440,1080],font_size:132,bottom:154,line_height:1.06,gap:0};
+const z={...d,...(cfg.ratios[r]||{})};
+if(cfg.font){const st=document.createElement('style');st.textContent=`@font-face{font-family:CoverFont;src:url("${cfg.font}");font-weight:normal;font-display:block}`;document.head.appendChild(st)}
+const card=document.createElement('div');card.className='card';card.style.width=z.size[0]+'px';card.style.height=z.size[1]+'px';
+const photo=document.createElement('img');photo.className='photo';photo.src=z.background||cfg.background;photo.alt='视频选帧底图';
+const pos=z.object_position||[50,50];photo.style.objectPosition=`${pos[0]}% ${pos[1]}%`;card.appendChild(photo);
+if(cfg.gradient!==false){const shade=document.createElement('div');shade.className='shade';if(cfg.gradient&&cfg.gradient.stops)shade.style.background=`linear-gradient(to bottom,${cfg.gradient.stops.map(([p,a])=>`rgba(0,0,0,${a}) ${p}%`).join(',')})`;card.appendChild(shade)}
+if(!embedded&&Number(q.get('dim'))>0){const dim=document.createElement('div');dim.className='dim';dim.style.background=`rgba(0,0,0,${Number(q.get('dim'))})`;card.appendChild(dim)}
+for(const s of z.stickers||[]){const img=document.createElement('img');img.className='sticker';img.src=s.src;img.alt=s.alt||'主题贴图';const [x,y,w,h]=s.box;Object.assign(img.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',transform:`rotate(${s.rotate||0}deg)`});card.appendChild(img)}
+const title=document.createElement('div');title.className='title';title.style.bottom=z.bottom+'px';title.style.gap=z.gap+'px';title.style.setProperty('--lh',q.get('lh')||z.line_height);
+if (z.top != null) {
+  title.style.top = z.top + 'px';
+  title.style.bottom = 'auto';
+}
+if (z.left != null) {
+  title.style.alignItems = 'flex-start';
+  title.style.paddingLeft = z.left + 'px';
+}
+if (z.stroke_width != null) {
+  title.style.setProperty('--stroke-width', z.stroke_width + 'px');
+  title.style.setProperty('--stroke-color', '#28231f');
+  title.style.setProperty('--text-shadow', 'none');
+}
+cfg.title_lines.forEach((line,i)=>{const row=document.createElement('span');row.className='row';row.textContent=line.text;row.style.color=q.get('c')==='white'?'#FFFFFF':line.color;row.style.fontSize=((z.font_sizes||[])[i]||Number(q.get('fs'))||z.font_size)*(line.small ? 0.85 : 1)+'px';if(q.has('sw'))row.style.webkitTextStrokeWidth=Number(q.get('sw'))+'px';if(q.has('ls'))row.style.letterSpacing=Number(q.get('ls'))+'px';title.appendChild(row)});
+card.appendChild(title);document.getElementById('root').appendChild(card);
+(async()=>{
+if(cfg.font)await document.fonts.load('158px CoverFont');await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));
+const rect=e=>{const b=e.getBoundingClientRect();return{x:b.x,y:b.y,width:b.width,height:b.height,right:b.right,bottom:b.bottom}};
+const m={ratio:r,card:rect(card),systemFont:!cfg.font,fontLoaded:!cfg.font||[...document.fonts].some(f=>f.family==='CoverFont'&&f.status==='loaded'),imagesLoaded:[...document.images].every(i=>i.complete&&i.naturalWidth>0),photoFilter:getComputedStyle(photo).filter,faceGuard:z.face_guard||null,rows:[...title.children].map(e=>({text:e.textContent,color:getComputedStyle(e).color,box:rect(e)})),stickers:[...card.querySelectorAll('.sticker')].map(rect)};
+const el=document.createElement('script');el.id='layout-metrics';el.type='application/json';el.textContent=JSON.stringify(m);document.body.appendChild(el);
+})();
+</script></body></html>

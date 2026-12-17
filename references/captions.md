@@ -1,6 +1,6 @@
 # 字幕规范
 
-纯字幕和暗黑科技风共用。`th render --subs` 按这里的断句和样式生成 `subs.json`、`subs.ass`。
+纯字幕、黑金风格和暗黑科技风共用。`th render --subs` 按这里的断句和样式生成 `subs.json`、`subs.ass`。
 
 ## 断句
 

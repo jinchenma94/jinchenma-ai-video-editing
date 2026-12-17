@@ -85,10 +85,10 @@ gen.appliesPreferredTrackTransform = true
 gen.requestedTimeToleranceBefore = .zero
 gen.requestedTimeToleranceAfter = .zero
 var xs: [Double] = [], ys: [Double] = [], rs: [Double] = []
-var fw0: Double = 1920, fh0: Double = 1080
+let fw0: Double = 1920, fh0: Double = 1080
 for s in {json.dumps(ts)} {{
   if let cg = try? gen.copyCGImage(at: CMTime(seconds: s, preferredTimescale: 600), actualTime: nil) {{
-    fw0 = Double(cg.width); fh0 = Double(cg.height)
+    // Vision returns normalized coordinates. Keep them on the 1920x1080 stage.
     let req = VNDetectFaceRectanglesRequest()
     try? VNImageRequestHandler(cgImage: cg).perform([req])
     if let f = req.results?.max(by: {{ $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }}) {{

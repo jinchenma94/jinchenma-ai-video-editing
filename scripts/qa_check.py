@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """跨风格成片定量 QA 质检脚本（净室原创，Python + NumPy + FFmpeg/ffprobe）。
 
-通用支持横屏 1920x1080 与竖屏 1080x1920，输出结构化 JSON + 简洁人类可读汇总
+通用支持横屏 1920x1080、3840x2160 与竖屏 1080x1920，输出结构化 JSON + 简洁人类可读汇总
 （stderr）+ 显式「脚本无法验证项」清单。
 
 检测项：
@@ -118,6 +118,7 @@ def check_stream(path):
         "height": h,
         "orientation": orient,
         "standard_1080p": std,
+        "video_bit_rate": int(v.get("bit_rate") or 0),
         "fps": round(fps, 4),
         "codec": v.get("codec_name"),
         "pix_fmt": v.get("pix_fmt"),
@@ -138,8 +139,8 @@ def check_stream(path):
     issues = []
     if not bt709:
         issues.append(("warn", f"色彩标记非 BT.709: {cs}"))
-    if not std:
-        issues.append(("warn", f"分辨率 {w}x{h} 非 1920x1080/1080x1920"))
+    if not std and (w, h) != (3840, 2160):
+        issues.append(("warn", f"分辨率 {w}x{h} 非 1920x1080/1080x1920/3840x2160"))
     if a is None:
         issues.append(("fail", "没有音轨"))
     elif a.get("codec_name") != "aac":

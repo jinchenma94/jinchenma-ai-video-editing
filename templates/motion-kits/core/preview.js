@@ -12,6 +12,7 @@ export function mountPreview(stage, { start, mixed, original, voice }) {
   }
   const ui = document.createElement('section');
   ui.innerHTML = `<button type="button">播放</button>
+    <button type="button">后退5秒</button><button type="button">前进5秒</button>
     <input aria-label="预览进度" type="range" min="0" step="0.001">
     <output></output><select aria-label="音轨" hidden></select>
     <select aria-label="分镜跳转"><option value="">跳到分镜…</option></select>
@@ -21,9 +22,9 @@ export function mountPreview(stage, { start, mixed, original, voice }) {
   Object.assign(root.style, { transformOrigin: 'top left' });
   Object.assign(ui.style, {
     position: 'fixed', left: '16px', right: '16px', bottom: '16px', color: 'white',
-    display: 'flex', gap: '12px', alignItems: 'center', font: '14px system-ui',
+    display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', font: '14px system-ui',
   });
-  const [button, slider, time, tracks, chapters, status] = ui.children;
+  const [button, back, forward, slider, time, tracks, chapters, status] = ui.children;
   slider.style.flex = '1';
   slider.max = stage.duration;
   for (const mark of [...stage.marks].sort((a, b) => a.start - b.start)) {
@@ -84,6 +85,8 @@ export function mountPreview(stage, { start, mixed, original, voice }) {
     }
   }
   function seek(t) {
+    t = Math.max(0, Math.min(t, stage.duration));
+    if (t === stage.duration) pause();
     if (track) track.currentTime = t;
     wallStart = performance.now() - t * 1000;
     const live = stage._mediaLive;
@@ -92,6 +95,8 @@ export function mountPreview(stage, { start, mixed, original, voice }) {
     stage._mediaLive = live;
   }
   button.onclick = () => { if (playing) pause(); else play(); };
+  back.onclick = () => seek(position - 5);
+  forward.onclick = () => seek(position + 5);
   slider.oninput = () => seek(Number(slider.value));
   chapters.onchange = () => { if (chapters.value !== '') seek(Number(chapters.value)); };
   tracks.onchange = () => {

@@ -2,7 +2,7 @@
 
 ## 先确认画面
 
-沿用审定稿和 cuts.json。模板使用 1920×1080 横屏画板。竖屏原片先确认横屏构图。打开[展厅](../../templates/motion-kits/README.md)，按[选型表](../../templates/motion-kits/styles/dark-tech-flat/SPEC.md)给每一段选效果。分镜写在本期飞书审稿文档末尾，或项目里的本地 Markdown。
+先读[视觉叙事、三级跳切和七项检查](../../references/visual-storytelling.md)。沿用审定稿和 cuts.json。模板使用 1920×1080 横屏画板。竖屏原片先确认横屏构图。打开[展厅](../../templates/motion-kits/README.md)，按[选型表](../../templates/motion-kits/styles/dark-tech-flat/SPEC.md)给每一段选效果。分镜写在本期飞书审稿文档末尾，或项目里的本地 Markdown。
 
 | 哪句话 | 什么时候出现与退场 | 画面与人物 | 画面增量和素材 |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ node scripts/check_motion.mjs --serve "$work/工程"
 - 附加图片等文件用 --asset 传入，分镜内以 `./assets/文件名` 引用。数据和截图内容先核对、脱敏。中文字幕来自 subs.json；要做双语，可在每行加入审定的 en 字段，以方括号标明中英对应重点词。
 - 音效选用[随库 WAV](sound.md)。按分镜时间把音效、可选 BGM 和本段原声混成一条等长 AAC/M4A，传 `--mix`。底片保留 AAC 原声时，预览可在「含配乐音效」与「仅人声」之间切换。导出使用已传入的混音轨。
 
-打开脚本打印的本地地址，用进度条或分镜下拉跳转。样片让用户连看连听完整的进出场与混音。已有确认风格时，统一发编号关键帧和段落预览，收集点名修改。可另用固定版本的 HyperFrames 看工程或导出关键帧，例如 `npx -y hyperframes@0.10.46 snapshot "$work/工程" --at 0.6,1.9,3.5,5.35,5.8 --no-end -o "$work/关键帧"`。确认后导出本段，必要时同步生成审片 MP4。
+打开脚本打印的本地地址，用前后 5 秒按钮、进度条或分镜下拉跳转。样片让用户连看连听完整的进出场与混音。已有确认风格时，统一发编号关键帧和段落预览，收集点名修改。可另用固定版本的 HyperFrames 看工程或导出关键帧，例如 `npx -y hyperframes@0.10.46 snapshot "$work/工程" --at 0.6,1.9,3.5,5.35,5.8 --no-end -o "$work/关键帧"`。确认后导出本段，必要时同步生成审片 MP4。
 
 ```sh
 python3 scripts/render_motion.py "$work/工程" "$work/本段成片.mp4" \
@@ -53,3 +53,18 @@ python3 scripts/render_motion.py "$work/工程" "$work/本段成片.mp4" \
 脚本保留本段已确认的音轨。全片可用一个分镜脚本，也可按章节分别建工程。按时间顺序拼接画面时，统一为同一编码、分辨率和帧率，最终一次封装整条审定原声或整条混音，以免各段 AAC 接头引入空隙。只重做修改的章节。在最终 MP4 上运行 `python3 scripts/qa_check.py --video 成片.mp4 --ref-audio 干净底片.mp4 --flash-scan --out 成片QA.json`，再按[动效检查](../../templates/motion-kits/DESIGN.md#六成片交付前必检清单qa-sop)复核抽帧、进出圆窗、字幕和段落接口。
 
 已有按组件编号编写 scenes.json 的项目可继续使用[原工程入口](legacy-workflow.md)。
+
+## 整体渲染与 4K 交付
+
+精品口播新工程优先采用整体渲染。上面的 HyperFrames 命令供兼容导出。两条路径共用 build_motion.py 打包的工程和本地舞台。先完成静帧、带声预览和逐镜审核。浏览器手动刷新，前后 5 秒可连按，暂停时跳转保持暂停，播放时继续，到片尾停止。
+
+1. 审核版用 1080p。需要 4K 时，先从真实 UHD 原片按同一 cuts.json 制作 3840×2160、30 fps、BT.709 SDR 干净底片。用 th 时在独立工程副本中设置 size 为 [3840,2160]，从原片重建制作素材，避免复用旧代理。HDR 先转 SDR。只拿到 1080p 时按原尺寸交付。
+2. 按上文 --scene 打包，透明 WebM 与底片同尺寸、同时间，布局坐标始终按 1920×1080。原声或混音用等长 AAC。全片可作为一个工程。网页和导出共用同一套分镜、字幕、人物和音轨。
+3. 需 Node.js、本机 Chrome、Playwright、FFmpeg 与 ffprobe。以下命令在仓库根目录运行。只在用户确认后导出正式版。
+
+```sh
+uv run --with playwright python scripts/render_full.py "$work/工程" "$work/审核.mp4" --preview
+uv run --with playwright python scripts/render_full.py "$work/工程" "$work/正式.mp4"
+```
+
+Chrome 在素材和字体就绪后按 30 fps 捕获完整画面，JPEG 质量 98，按序直接送入 FFmpeg。默认试编码后选择 hevc_videotoolbox 或 libx265，可用 --encoder libx265 指定软件编码。4K 目标平均视频码率 15 Mbps，1080p 为 8 Mbps，音频另计。检查实际码率、帧数、混音、字幕、人物边缘和接缝，短片码率可能偏离目标。每次使用新文件名。已打包的旧工程需要重新打包才能获得新审片控件。
